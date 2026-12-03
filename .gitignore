@@ -1,2 +1,38 @@
-.env.local
-.env.owner[0-9]*
+# ---- 私有開發工具（獨立 repo，嚴禁進本專案版控）----
+/ai-dev-tools/
+
+# ---- 環境變數 / 金鑰（嚴禁進版控）----
+.env
+.env.*
+**/.env
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.crt
+*.p12
+
+# ---- Python（課程範例與實作環境）----
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.coverage
+
+# ---- Node（課程範例專案）----
+node_modules/
+dist/
+npm-debug.log*
+
+# ---- 編輯器 / 系統 ----
+.DS_Store
+.vscode/
+.idea/
+
+# ---- AI 工作區暫存 ----
+/temp/
+.agents/
+.kiro/
+

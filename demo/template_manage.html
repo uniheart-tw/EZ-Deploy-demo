@@ -338,9 +338,19 @@
   // ── Helpers ─────────────────────────────────────────────
   const $ = (id) => document.getElementById(id);
 
+  // 若頁面部署在 http(s) 且非 localhost，API_BASE 預設為當前主機；否則保留 HTML 預設值
+  if (/^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+    $("apiBase").value = location.origin;
+  }
+
   function getCreds() {
     let base = $("apiBase").value.trim();
-    while (base.endsWith("/")) base = base.slice(0, -1);
+    // 只保留 scheme://host[:port]，移除 path、query、hash
+    try {
+      base = new URL(base).origin;
+    } catch (e) {
+      while (base.endsWith("/")) base = base.slice(0, -1);
+    }
     return {
       base,
       siteKey: $("siteKey").value.trim(),

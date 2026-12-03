@@ -39,6 +39,17 @@ brew install jq
 
 Windows 使用者建議透過 WSL + Ubuntu 執行 Bash Script。
 
+## 重要安全提醒
+
+本專案使用 `.gitignore` 防止敏感資訊外洩：
+
+- **環境變數檔**（`.env*`、`.env.example` 除外）：存放 API Key、私密金鑰、收件地址等，嚴禁進版控。
+- **私有開發工具**（`ai-dev-tools/`）：作為獨立本地 repo，被 `.gitignore` 排除，不追蹤。
+- **編輯器與系統檔**（`.DS_Store`、`.vscode/`、`.idea/` 等）：自動忽略，保持 repo 清潔。
+- **暫存與快取**（`temp/`、`__pycache__/`、`node_modules/`、`.pytest_cache/` 等）：自動清理，避免版本污染。
+
+請勿手動修改 `.gitignore` 以規避上述防護。
+
 ## 設定環境變數
 
 先複製兩份設定範例：
@@ -187,7 +198,14 @@ Template 管理請求會使用以下 Header：
 4. 將資料送至 `/api/email/notify`。
 5. 使用 Email Template 寄送訂單確認信。
 
-開啟 `demo/test_order.html` 前，請編輯檔案中的 `CONFIG`：
+### 配置 API Base
+
+demo 頁面支援自動偵測 API Base：
+
+- **生產環境部署**：若頁面部署在非 `localhost` 的 HTTP(S) 主機上，API Base 預設自動設為當前主機（`location.origin`），無需手動配置。
+- **本機開發或跨域測試**：手動編輯頁面中的 `API_BASE` 欄位，或修改 `CONFIG` 物件設定 API 端點。
+
+手動編輯 `demo/test_order.html` 中的 `CONFIG`：
 
 ```javascript
 const CONFIG = {
@@ -197,7 +215,7 @@ const CONFIG = {
 };
 ```
 
-`TEMPLATE_ID` 必須與上傳到 EZ-Deploy 的 Template ID 完全一致。前端只需要使用公開的 `SITE_KEY`，**絕對不要將 `API_KEY` 放入 HTML 或 JavaScript**。
+**重要**：`TEMPLATE_ID` 必須與上傳到 EZ-Deploy 的 Template ID 完全一致。前端只需要使用公開的 `SITE_KEY`，**絕對不要將 `API_KEY` 放入 HTML 或 JavaScript**。
 
 前端呼叫的 Payload 格式如下：
 
