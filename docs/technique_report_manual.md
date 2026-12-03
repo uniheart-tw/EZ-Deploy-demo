@@ -419,7 +419,7 @@ const response = await fetch(`${cleanApiBase}/api/email/notify`, {
 
 | **項目** | **原始程式碼範例** | **說明** |
 |---|---|---|
-| **API Base URL** | `CONFIG.API_BASE` | API Server 的基礎網域位置 |
+| **API Base URL** | `location.origin` | 自動使用當前主機（協定 + 主機，不含路徑），不需設定 |
 | **API Path** | `/api/email/notify` | Email Notify API 的固定端點路徑 |
 | **HTTP Method** | `POST` | 將訂單與 Payload 資料傳送到 API |
 | **Request Headers** | `X-Site-Key` / `Content-Type` | 提供 Site 身份驗證與 JSON 格式宣告 |
@@ -472,15 +472,15 @@ API 實際接收到的 JSON 範例會是：
 ### 5.4 前端 CONFIG 設定檔作用
 ```html
 const CONFIG = {
-  API_BASE: 'https://ai-works.uniheart.com.tw',
   SITE_KEY: 'sk_pub_xxxxxx',
   TEMPLATE_ID: 'test_email',
 };
 ```
 
+> `test_order.html` 不需要設定 `API_BASE`。程式會自動使用當前主機（`location.origin`）呼叫 `/api/email/notify`，所以必須從 EZ-Deploy 產生的網址開啟；用 `file://` 開啟會失敗。
+
 | **CONFIG 欄位** | **用途** | **程式對應位置** |
 |---|---|---|
-| `API_BASE` | API Server URL | `fetch(\`${cleanApiBase}/api/email/notify\`)` |
 | `SITE_KEY` | Site 驗證資訊 | Request Header：`X-Site-Key` |
 | `TEMPLATE_ID` | 指定使用的 Email Template | Payload：`template_id` |
 

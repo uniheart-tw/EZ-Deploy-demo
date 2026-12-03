@@ -114,7 +114,7 @@ EZ-Deploy-demo/
 
 從 EZ-Deploy 分享網址開啟後，網頁上會看到：
 
-1. **① 憑證設定**：填入 `API_BASE`、`SITE_KEY`、`API_KEY`。
+1. **① 憑證設定**：`API_BASE` 會自動帶入當前主機，只需填入 `SITE_KEY`、`API_KEY`。
 2. 四個分頁：**列出 / 驗證**、**查看單一**、**上傳 / 更新**、**刪除**。
 
 > **憑證不會被存起來**
@@ -131,23 +131,23 @@ export SITE_KEY="sk_pub_xxxxxxxxx"
 export API_KEY="api_key_xxxxxxxxx"
 ```
 
-網頁版則是**直接在「① 憑證設定」區塊填入**同樣的三個值：
+網頁版則是在「① 憑證設定」區塊處理同樣的三個值，其中 `API_BASE` 會自動帶入，通常不需修改：
 
 | 網頁欄位 | 對應 `.env.local` | 說明 |
 | --- | --- | --- |
-| `API_BASE` | `API_BASE` | **填入目前開啟這個管理網頁的主機名稱**（見下方特別注意），結尾斜線會自動去除 |
+| `API_BASE` | `API_BASE` | **自動帶入目前開啟這個管理網頁的主機**（見下方特別注意）。送出請求時只保留協定 + 主機，路徑與結尾斜線會自動去除 |
 | `SITE_KEY` | `SITE_KEY` | 網站金鑰 |
 | `API_KEY` | `API_KEY` | API 金鑰（管理 Template 用的私密憑證） |
 
-> ⚠️ **特別注意：`API_BASE` 要填「當前主機名稱」**
+> ⚠️ **特別注意：`API_BASE` 會自動使用「當前主機」**
 >
-> 因為網頁已經是從 EZ-Deploy 分享網址開啟（見 2.3），`API_BASE` 要填**目前瀏覽器網址列上的主機**，也就是這個管理網頁正在運行的主機，API 的來源檢查才會通過。
+> 網頁從 EZ-Deploy 分享網址開啟（見 2.3）時，`API_BASE` 會自動帶入**目前瀏覽器網址列上的主機**，API 的來源檢查才會通過，不需要手動輸入。
 >
-> 例如網址列是 `https://your-host.example/s/xxxx` 時，`API_BASE` 就填 `https://your-host.example`（只要協定 + 主機，不含後面的路徑）。
+> 例如網址列是 `https://your-host.example/s/xxxx` 時，`API_BASE` 會是 `https://your-host.example`。即使手動貼上含路徑的網址，送出請求時也只會保留協定 + 主機。
 >
-> 若填成與當前主機不同的網域（例如硬寫某個固定網域），瀏覽器的來源 / CORS 檢查會失敗，出現連線錯誤。
+> 若手動改成與當前主機不同的網域，瀏覽器的來源 / CORS 檢查會失敗，出現連線錯誤。用 `file://` 或 localhost 開啟時不會自動帶入，欄位會維持預設值。
 >
-> **若使用自定域名（Custom Domain）：** `API_BASE` 一樣填目前網址列上的那個自定域名即可，規則不變——當前主機是什麼就填什麼。下圖即為使用自定域名開啟管理網頁的範例：
+> **若使用自定域名（Custom Domain）：** 規則不變，當前網址列上是什麼主機就會自動帶入什麼。下圖即為使用自定域名開啟管理網頁的範例：
 > ![alt text](/imgs/gui-verify-02.png)
 
 勾選欄位旁的「顯示」可以暫時看到金鑰明碼以便核對；按「清除憑證」會立即把 `SITE_KEY` / `API_KEY` 清空。
@@ -374,7 +374,7 @@ const response = await fetch(`${cleanApiBase}/api/email/notify`, {
 
 | **項目** | **原始程式碼範例** | **說明** |
 |---|---|---|
-| **API Base URL** | `CONFIG.API_BASE` | API Server 的基礎網域位置 |
+| **API Base URL** | `location.origin` | 自動使用當前主機（協定 + 主機，不含路徑），不需設定 |
 | **API Path** | `/api/email/notify` | Email Notify API 的固定端點路徑 |
 | **HTTP Method** | `POST` | 將訂單與 Payload 資料傳送到 API |
 | **Request Headers** | `X-Site-Key` / `Content-Type` | 提供 Site 身份驗證與 JSON 格式宣告 |
@@ -425,15 +425,15 @@ API 實際接收到的 JSON 範例會是：
 
 ```html
 const CONFIG = {
-  API_BASE: 'https://ai-works.uniheart.com.tw',
   SITE_KEY: 'sk_pub_xxxxxx',
   TEMPLATE_ID: 'test_email',
 };
 ```
 
+> `test_order.html` 不需要設定 `API_BASE`。程式會自動使用當前主機（`location.origin`）呼叫 `/api/email/notify`，所以必須從 EZ-Deploy 產生的網址開啟；用 `file://` 開啟會失敗。
+
 | **CONFIG 欄位** | **用途** | **程式對應位置** |
 |---|---|---|
-| `API_BASE` | API Server URL | `fetch(\`${cleanApiBase}/api/email/notify\`)` |
 | `SITE_KEY` | Site 驗證資訊 | Request Header：`X-Site-Key` |
 | `TEMPLATE_ID` | 指定使用的 Email Template | Payload：`template_id` |
 

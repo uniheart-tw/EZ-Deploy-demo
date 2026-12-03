@@ -200,16 +200,14 @@ Template 管理請求會使用以下 Header：
 
 ### 配置 API Base
 
-demo 頁面支援自動偵測 API Base：
+`demo/test_order.html` 不需要設定 API Base。頁面會自動使用當前主機（`location.origin`，只含協定與主機，不含路徑）作為 API 位址，因此必須部署到 EZ-Deploy，並從 EZ-Deploy 產生的網址開啟。用 `file://` 直接開啟會因為沒有有效的來源而無法呼叫 API。
 
-- **生產環境部署**：若頁面部署在非 `localhost` 的 HTTP(S) 主機上，API Base 預設自動設為當前主機（`location.origin`），無需手動配置。
-- **本機開發或跨域測試**：手動編輯頁面中的 `API_BASE` 欄位，或修改 `CONFIG` 物件設定 API 端點。
+`demo/template_manage.html` 的 `API_BASE` 欄位也會在部署後自動填入當前主機，並自動移除網址中主機之後的路徑。只有用 `file://` 或 localhost 開啟時，才會使用欄位內的預設值，需要自行修改。
 
-手動編輯 `demo/test_order.html` 中的 `CONFIG`：
+只需編輯 `demo/test_order.html` 中的 `CONFIG`：
 
 ```javascript
 const CONFIG = {
-  API_BASE: 'https://your-api.example.com',
   SITE_KEY: 'sk_pub_xxxxxxx',
   TEMPLATE_ID: 'test_email'
 };
@@ -253,7 +251,7 @@ bash template_manage.sh list
 # 5. 上傳或更新 demo Template
 bash template_manage.sh test_email demo/templates/test_email.html
 
-# 6. 編輯 demo/test_order.html 中的 CONFIG
+# 6. 編輯 demo/test_order.html 中的 CONFIG（只需設定 SITE_KEY 與 TEMPLATE_ID）
 # 7. 開啟或部署 demo/test_order.html
 # 8. 完成下單，確認顧客與店主都收到信件
 ```
