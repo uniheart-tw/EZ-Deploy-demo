@@ -15,7 +15,12 @@
 EZ-Deploy-demo/
 ├── .env.local.example             # API 連線與金鑰設定範例
 ├── .env.owner.example             # Email Template 與店主設定範例
-├── template_manage.sh             # Email Template 管理 CLI
+├── skills/
+│   └── ez-deploy-email-notify/    # AI Agent Skill（見 docs/skill_manual.md）
+│       └── scripts/
+│           ├── template_manage.sh # Email Template 管理 CLI（唯一一份）
+│           ├── check_template.sh  # 上傳前靜態檢查
+│           └── notify_test.sh     # 通知 API 測試
 ├── demo/                          # 靜態點餐 demo 與 Email Template
 ├── imgs/                          # 架構、設定、部署與驗證截圖
 └── docs/
@@ -143,7 +148,7 @@ Template HTML 必須包含兩個獨立成行的區塊標記：
 ### 驗證 API 金鑰並列出 Template
 
 ```bash
-bash template_manage.sh list
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 ```
 
 ### 上傳或更新 Template
@@ -151,7 +156,7 @@ bash template_manage.sh list
 在專案根目錄執行時，使用實際的 Template 路徑：
 
 ```bash
-bash template_manage.sh test_email demo/templates/test_email.html
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh test_email demo/templates/test_email.html
 ```
 
 相同的 `TEMPLATE_ID` 再次上傳時會更新既有 Template。
@@ -160,25 +165,25 @@ bash template_manage.sh test_email demo/templates/test_email.html
 
 ```bash
 export TEMPLATE_FILE="demo/templates/test_email.html"
-bash template_manage.sh
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh
 ```
 
 ### 取得單一 Template
 
 ```bash
-bash template_manage.sh get test_email
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh get test_email
 ```
 
 ### 刪除 Template
 
 ```bash
-bash template_manage.sh delete test_email
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh delete test_email
 ```
 
 ### 查看說明
 
 ```bash
-bash template_manage.sh --help
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh --help
 ```
 
 Template 管理請求會使用以下 Header：
@@ -246,10 +251,10 @@ source .env.local
 source .env.owner1
 
 # 4. 驗證連線
-bash template_manage.sh list
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 
 # 5. 上傳或更新 demo Template
-bash template_manage.sh test_email demo/templates/test_email.html
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh test_email demo/templates/test_email.html
 
 # 6. 編輯 demo/test_order.html 中的 CONFIG（只需設定 SITE_KEY 與 TEMPLATE_ID）
 # 7. 開啟或部署 demo/test_order.html

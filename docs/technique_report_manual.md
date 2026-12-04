@@ -72,8 +72,8 @@ macOS 可以直接使用 Terminal 執行本教材的 Bash Script。
 
 例如：
 ```bash
-bash template_manage.sh order_confirmation templates/order_confirmation.html
-bash template_manage.sh template_id template_file
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh order_confirmation templates/order_confirmation.html
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh template_id template_file
 ```
 不需要另外建立 Python 虛擬環境。
 
@@ -103,8 +103,8 @@ sudo apt install jq
 之後即可使用與 macOS 相同的指令，例如：
 
 ```bash
-bash template_manage.sh order_confirmation templates/order_confirmation.html
-bash template_manage.sh template_id template_file
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh order_confirmation templates/order_confirmation.html
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh template_id template_file
 ```
 
 > **為什麼 Windows 建議使用 WSL？**
@@ -112,8 +112,8 @@ bash template_manage.sh template_id template_file
 > 本教材會使用 Bash 語法與 Shell Script，例如：
 >
 > ```bash
->bash template_manage.sh order_confirmation templates/order_confirmation.html
->bash template_manage.sh template_id template_file
+>bash skills/ez-deploy-email-notify/scripts/template_manage.sh order_confirmation templates/order_confirmation.html
+>bash skills/ez-deploy-email-notify/scripts/template_manage.sh template_id template_file
 > ```
 >
 > 如果直接改用 PowerShell，`.sh` Script 語法都會不同，因此需要另外修改教材中的指令與 Script。
@@ -143,7 +143,7 @@ mkdir -p demo/templates
 EZ-Deploy-demo/
 ├── .env.local
 ├── .env.owner1
-├── template_manage.sh
+├── skills/ez-deploy-email-notify/scripts/template_manage.sh
 ├── README.md
 │
 └── demo/
@@ -160,7 +160,7 @@ EZ-Deploy-demo/
 | `.env.owner1`                    | 店主 的 Email Template 設定（比如寄件者名稱，負責人副本，客戶回信地址）|
 | `README.md`                     | 專案說明                                |
 | `demo/`                        | demo 系統                            |
-| `template_manage.sh`            | 上傳 / 刪除 / 查看 Email Template 的 CLI Script |
+| `skills/ez-deploy-email-notify/scripts/template_manage.sh` | 上傳 / 刪除 / 查看 Email Template 的 CLI Script |
 | `templates/`                    | Email Template 檔案                   |
 | `test_email.html` | demo 系統的 Email Template            |
 | `test_order.html` | demo 系統的前端|
@@ -217,7 +217,7 @@ source .env.local
 第一次執行：
 因為還沒有上傳過所以data會為空，但是"code": "SUCCESS"，代表取得的SITE_KEY和API_KEY沒有問題
 ```
-bash template_manage.sh list
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 ```
 
 ![alt text](/imgs/verify-03.png)
@@ -354,14 +354,14 @@ export TEMPLATE_REPLY_TO_EMAIL="客戶回信 Email"
 ```bash
 source .env.local
 source .env.owner1
-bash template_manage.sh list
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 ```
 
 開發另一個系統時，改用另一份設定檔即可：
 ```bash
 source .env.local
 source .env.owner2
-bash template_manage.sh list
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 ```
 
 **特別說明**
@@ -369,7 +369,7 @@ bash template_manage.sh list
 
 ### 4.5 使用 template_manage.sh 上傳Email Template
 ```bash
-bash template_manage.sh test_email demo/templates/test_email.html
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh test_email demo/templates/test_email.html
 ```
 成功後應看到類似：
 ![imgs/upload_template-02.png](/imgs/upload_template-02.png)
@@ -378,20 +378,20 @@ bash template_manage.sh test_email demo/templates/test_email.html
 ### 4.6 列出Email模板，驗證上傳是否成功
 執行：
 ```bash
-bash template_manage.sh list
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 ```
 ![alt text](/imgs/verify-02.png)
 
 ### 4.7 template_manage.sh其他使用方法
 - 完成上傳後，可以使用：
 ```bash
-bash template_manage.sh list
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 ```
 確認 burger_order_confirmation(template_id) 已經出現在 Template 清單中。
 ![alt text](/imgs/verify-06.png)
 - 刪除 Template：
 ```bash
-bash template_manage.sh --delete test_email
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh --delete test_email
 ```
 ![alt text](/imgs/verify-07.png)
 

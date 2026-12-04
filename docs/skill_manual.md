@@ -1,0 +1,272 @@
+# EZ-Deploy Email 通知 Skill 操作手冊
+
+用 Claude Code 或 VS Code 的 Codex，透過 `ez-deploy-email-notify` skill 設計 Email 通知網頁（公司網站、訂餐系統、預約、報名等），並自動檢查、發布 Email Template、測試 API。
+
+## 整體流程
+
+```text
+① EZ-Deploy 取得 SITE_KEY、API_KEY
+② 建立開發目錄，自己建立 .env.local
+③ 從 Git 取得 skill 並安裝
+④ 在開發目錄開啟 Claude Code / Codex，用 skill 設計網頁
+⑤ skill 檢查、上傳 Email Template、測試 API
+⑥ 你把網頁上傳到 EZ-Deploy，實際送出一次確認
+```
+
+## ① 取得 SITE_KEY 與 API_KEY
+
+在 EZ-Deploy 後台「啟用 Email 服務」取得（步驟見 [Email 通知服務實戰指南](./technique_report_manual.md)）。
+
+| 項目 | 格式 | 說明 |
+| --- | --- | --- |
+| `SITE_KEY` | `sk_pub_...` | 公開金鑰，會寫進前端網頁 |
+| `API_KEY` | `api_key_...` | 私密金鑰，**只顯示一次**，請立刻保存。遺失需「重新產生金鑰」 |
+| `API_BASE` | `https://...` | 你的 EZ-Deploy 主機網址 |
+
+## ② 取得專案並建立 `.env.local`
+
+`template_manage.sh`（實戰指南第三、四步使用的驗證與上傳工具）現在只有一份，放在 `skills/ez-deploy-email-notify/scripts/template_manage.sh`，專案根目錄已不再有這個檔案（避免 symlink 在 Windows 上失效）。README 與實戰指南的指令已改成這個路徑。Skill 單獨安裝時不需要 clone 整個專案。
+
+建立一個空的開發目錄：
+
+```bash
+mkdir my-email-site
+cd my-email-site
+```
+
+（如果你想直接用 clone 下來的專案當開發目錄也可以：`git clone https://github.com/uniheart-tw/EZ-Deploy-demo.git my-email-site`。）
+
+用編輯器自己建立 `.env.local`：
+
+```bash
+export API_BASE="https://你的-EZ-Deploy-網域"
+export SITE_KEY="sk_pub_xxxxxxx"
+export API_KEY="api_key_xxxxxxx"
+```
+
+並加入 `.gitignore`：
+
+```text
+.env
+.env.*
+```
+
+> **不要把金鑰貼到 AI 對話。** Skill 只會檢查 `.env.local` 內有沒有這三個變數名稱，不會印出內容。`API_KEY` 只由腳本從環境變數讀取。
+>
+> 需要注意：AI 工具在你的電腦上執行指令，技術上可以讀到專案內的檔案。如果你不放心，可以把 `.env.local` 放在專案之外，用 `source ~/secrets/ez-deploy.env` 載入，並請 skill 使用該路徑。
+
+## ③ 安裝 Skill
+
+Skill 在專案的 `skills/ez-deploy-email-notify/`。AI 工具要在特定位置才找得到它，有三種安裝方式。
+
+> 下列安裝方式都需要先把本專案（含 `skills/`、`.claude-plugin/`、`.github/plugin/`、`plugin.json`）推送到 GitHub。**以下指令與介面我都沒有實際測試過**，是依各工具的官方文件與公開範例撰寫。如果實際畫面或指令不同，請以工具當下的說明為準。
+
+### 方法 1：Marketplace（Claude Code、VS Code Copilot Chat）
+
+Repo 內已有 marketplace 設定，名稱是 `uniheart-ez-deploy`，裡面有一個 plugin `ez-deploy-email-notify`。
+
+**Claude Code**
+
+```text
+/plugin marketplace add uniheart-tw/EZ-Deploy-demo
+/plugin install ez-deploy-email-notify@uniheart-ez-deploy
+```
+
+安裝後重新啟動或重新載入。Plugin 的 skill 會有 plugin 名稱當前綴，輸入 `/` 後找 `ez-deploy-email-notify`。
+
+**VS Code Copilot Chat**（Plugin 功能目前是 Preview，組織可能用政策關閉）
+
+加入 marketplace 只是讓你「看得到」這個 plugin，**還沒有安裝**。要分兩段做：
+
+*第一段：加入 marketplace*
+
+1. 開啟命令選擇區（macOS：`Cmd+Shift+P`，Windows：`Ctrl+Shift+P`），執行 `Chat: Open Customizations`，開啟「Agent Customizations」編輯器。
+2. 左側選 **Browse**（就是你截圖的「Browse customizations」畫面）。
+3. 點右上角的來源下拉選單（截圖中寫著「All Marketplaces」的那個），選 **Manage Marketplaces**（有些版本叫 **Configure Marketplaces**）。
+4. 選 **Add Marketplace**，輸入 `uniheart-tw/EZ-Deploy-demo`（或完整網址 `https://github.com/uniheart-tw/EZ-Deploy-demo`），按 Enter。
+5. 如果出現信任來源的提示，確認這是你信任的 repo 後同意。
+
+*第二段：安裝 plugin*
+
+1. 回到 **Browse**，點同一個來源下拉選單，選剛加入的 `uniheart-ez-deploy`。
+2. 列表會出現 `ez-deploy-email-notify`，點進去選安裝（Install）。
+3. 安裝後，在 Copilot Chat 輸入 `/`，應該能在清單看到這個 skill。看不到時，執行 `Developer: Reload Window`。
+
+*也可以改用設定檔加入 marketplace（實驗性功能）*
+
+在 VS Code 使用者設定檔（命令選擇區執行 `Preferences: Open User Settings (JSON)`）加入：
+
+```json
+"chat.plugins.marketplaces": ["uniheart-tw/EZ-Deploy-demo"]
+```
+
+這個設定項目標示為 Experimental，效果和上面第一段相同，同樣只是加入 marketplace，仍要做第二段才會安裝。
+
+> 我先前寫的「Extensions 視圖搜尋 `@agentPlugins`」是依公開範例，VS Code 目前的官方文件主要介紹上面的 Agent Customizations 編輯器，所以改以它為準。畫面上的按鈕名稱可能因版本不同而有差異。
+
+### 方法 2：用 GitHub 網址匯入（Kiro、Codex）
+
+這兩個工具不使用 marketplace，直接指定 skill 資料夾的網址：
+
+```text
+https://github.com/uniheart-tw/EZ-Deploy-demo/tree/main/skills/ez-deploy-email-notify
+```
+
+- **Kiro**：側邊欄「Agent Steering & Skills」按 `+`，選 Import a skill，再選 GitHub，貼上網址。
+- **Codex**：在對話中輸入 `$skill-installer install <上面的網址>`。
+
+### 方法 3：手動複製資料夾
+
+Skill 是本機資料夾，放在下列位置：
+
+| 工具 | 使用者層級（所有專案） | 專案層級（只限該專案） |
+| --- | --- | --- |
+| Claude Code | `~/.claude/skills/ez-deploy-email-notify/` | `<專案>/.claude/skills/ez-deploy-email-notify/` |
+| Codex | `~/.agents/skills/ez-deploy-email-notify/` | `<專案>/.agents/skills/ez-deploy-email-notify/` |
+| Kiro | `~/.kiro/skills/ez-deploy-email-notify/` | `<專案>/.kiro/skills/ez-deploy-email-notify/` |
+
+Windows 的 `~` 是 `C:\Users\<你的帳號>`。
+
+先取得專案（`git clone` 到任意位置），再把 skill 資料夾複製過去：
+
+```bash
+mkdir -p ~/.claude/skills ~/.agents/skills ~/.kiro/skills
+cp -R skills/ez-deploy-email-notify ~/.claude/skills/
+cp -R skills/ez-deploy-email-notify ~/.agents/skills/
+cp -R skills/ez-deploy-email-notify ~/.kiro/skills/
+```
+
+只用其中一個工具時，只複製那一份即可。
+
+### 確認結構
+
+```text
+ez-deploy-email-notify/
+├── SKILL.md
+├── references/    api-errors.md
+└── scripts/       template_manage.sh、check_template.sh、notify_test.sh
+```
+
+`SKILL.md` 必須直接在 `ez-deploy-email-notify/` 底下。
+
+### 電腦需要的工具
+
+`bash`、`curl`、`jq`。macOS 用 `brew install jq`。Windows 建議在 WSL 或 Git Bash 執行腳本。
+
+## ④ 用 Skill 設計網頁
+
+在**開發目錄**開啟 VS Code 與 Codex（或在該目錄執行 `claude`）。如果 skill 沒出現，重新載入 VS Code 視窗。
+
+呼叫方式：
+
+- Claude Code：`/ez-deploy-email-notify`
+- Codex：`$ez-deploy-email-notify`
+
+### 建議提示詞
+
+```text
+$ez-deploy-email-notify
+
+請幫我做：
+[用一般中文描述想要的系統]
+
+寄信給店家的 Email：owner@example.com
+測試信請寄到：me@example.com
+```
+
+範例：
+
+```text
+$ez-deploy-email-notify
+
+請幫我做一個虛構品牌「麻X茶坊」的飲料店線上點餐系統。
+顧客選擇飲料、甜度、冰量、加料與數量，加入購物車後填寫姓名、Email、手機與取餐方式。
+送出前顯示訂單摘要，確認後寄出訂單確認信。風格清爽明亮，手機優先。
+寄信給店家的 Email：owner@example.com
+測試信請寄到：me@example.com
+```
+
+```text
+$ez-deploy-email-notify
+
+請幫我做一個公司官網的「聯絡我們」頁，包含公司介紹、服務項目與聯絡表單。
+訪客送出表單後寄一封收到通知給訪客，同時副本給 sales@example.com。
+測試信請寄到：me@example.com
+```
+
+撰寫建議：
+
+- 用一般中文描述「訪客要看什麼、選什麼、填什麼」，不用提欄位或 API。
+- 想指定檔名、Template ID 或信件主旨就直接寫，沒寫時 AI 自行決定。
+- 店家收件信箱與測試收件信箱請在提示詞給出，否則 AI 會停下來問你。
+
+## ⑤ Skill 會做什麼
+
+| 步驟 | 動作 | 需要 |
+| --- | --- | --- |
+| 1 | 檢查 `jq`、`curl`、`.env.local` 的變數名稱 | `.env.local` |
+| 2 | 產生 Web App 與 `templates/<id>.html`，`SITE_KEY` 從 `.env.local` 寫入 | |
+| 3 | 執行 `check_template.sh` 靜態檢查 | 不需金鑰 |
+| 4 | 建立 `.env.owner1`，用 `list` 驗證金鑰 | `API_KEY` |
+| 5 | 上傳 Template，再用 `get` 確認內容一致 | `API_KEY` |
+| 6 | 用 `notify_test.sh` 測試通知 API（**會實際寄信**） | `SITE_KEY` |
+| 7 | 回報結果並提醒你上傳網頁 | |
+
+會停下來問你的情況：
+
+- 缺少 `.env.local` 或金鑰變數。
+- 要覆蓋 EZ-Deploy 上同名的 Template。
+- 要寄測試信（寄到你指定的地址）。
+- 刪除 Template。
+
+### 關於「測試」能證明什麼
+
+| 驗證項目 | 結果的意義 |
+| --- | --- |
+| 靜態檢查通過 | 檔案符合規範，變數一致（啟發式比對） |
+| `list` 成功 | `API_BASE`、`SITE_KEY`、`API_KEY` 可用 |
+| 上傳成功且 `get` 內容一致 | Template 已發布 |
+| `notify_test` 回 2xx | API 接受請求，請確認信箱收到信 |
+| `notify_test` 回 `TENANT_MISMATCH` / `ORIGIN_NOT_ALLOWED` | 網頁尚未部署時的**預期結果**。只證明請求送達 API，**不證明會寄信** |
+
+網頁還沒上傳到 EZ-Deploy 時，Web App 的實際寄信流程無法完整驗證，因為 API 會檢查網頁的部署網址（Origin / Referer）。想在上傳前就完整測試，可以在提示詞附上已知的部署網址 `https://{網域}/uploads/org_{org_id}/檔名.html`，skill 會用它模擬來源。
+
+## ⑥ 上傳網頁並做最後確認
+
+1. 登入 EZ-Deploy，上傳 skill 產生的 `.html`。
+2. 從 EZ-Deploy 產生的網址開啟（不要用 `file://`）。
+3. 實際填寫並送出一次，確認收到信件。
+
+Web App 使用 `location.origin` 當 API 位址，所以必須在 EZ-Deploy 的網址上執行。
+
+## 常見問題
+
+**看不到 skill。**
+確認資料夾位置與結構，重新載入 VS Code 視窗。Codex 在輸入框輸入 `$`，Claude Code 輸入 `/`。
+
+**skill 說缺少 `.env.local`。**
+依第 ② 節自己建立，並確認有 `API_BASE`、`SITE_KEY`、`API_KEY` 三行。
+
+**`list` 回 403。**
+`SITE_KEY` 或 `API_KEY` 無效。到 EZ-Deploy 後台確認，必要時重新產生金鑰。
+
+**連線失敗。**
+`API_BASE` 不正確，或網路無法連線。
+
+**`notify_test` 回 `TENANT_MISMATCH`。**
+網頁未部署時是預期結果。部署後從實際網址測試。
+
+**送出後顯示「尚未完成部署設定」。**
+`CONFIG.SITE_KEY` 還是 placeholder，換成你的 `sk_pub_...`。
+
+**送出後顯示 `NOT_FOUND`。**
+Template 沒上傳成功，或 `CONFIG.TEMPLATE_ID` 與上傳的 ID 不一致。
+
+**更新 skill。**
+重新執行第 ③ 節的複製，覆蓋舊資料夾。
+
+## 安全提醒
+
+- `API_KEY` 只放在 `.env.local`，不要貼進對話、提示詞或任何會部署的檔案。
+- 前端只使用公開的 `SITE_KEY`。
+- 上傳 Template 會覆蓋同名 Template，刪除不可逆，執行前請確認。

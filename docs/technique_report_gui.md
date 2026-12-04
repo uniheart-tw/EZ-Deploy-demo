@@ -155,7 +155,7 @@ export API_KEY="api_key_xxxxxxxxx"
 ---
 ## 第三步：金鑰有效性測試與錯誤排查（網頁版）
 
-> 這是本文件相較於 CLI 版最主要的差異：原本用 `bash template_manage.sh list` 做的金鑰驗證，改成在網頁上**按一個按鈕**。
+> 這是本文件相較於 CLI 版最主要的差異：原本用 `bash skills/ez-deploy-email-notify/scripts/template_manage.sh list` 做的金鑰驗證，改成在網頁上**按一個按鈕**。
 
 ### 3.1 驗證 Site Key 與 API Key
 
@@ -166,7 +166,7 @@ export API_KEY="api_key_xxxxxxxxx"
 
 ```bash
 source .env.local
-bash template_manage.sh list
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 ```
 
 網頁會對 `GET /api/email/template` 發出請求，並把結果顯示在下方的狀態區塊：
@@ -310,7 +310,7 @@ bash template_manage.sh list
 ```bash
 source .env.local
 source .env.owner1
-bash template_manage.sh test_email demo/templates/test_email.html
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh test_email demo/templates/test_email.html
 ```
 
 送出的 Request 與 CLI 版相同（`POST /api/email/template`），payload 包含 `template_id`、`subject_template`、`body_html_template`、`allowed_variables`，以及有填才會帶上的 `from_name` / `reply_to_email` / `owner_notify_emails`。
@@ -328,7 +328,7 @@ bash template_manage.sh test_email demo/templates/test_email.html
 這等同 CLI 版的：
 
 ```bash
-bash template_manage.sh list
+bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 ```
 ![alt text](/imgs/verify-02.png)
 ![alt text](/imgs/verify-06.png)
@@ -337,8 +337,8 @@ bash template_manage.sh list
 
 | 動作 | 網頁操作 | 對應 CLI 指令 | API |
 | --- | --- | --- | --- |
-| 查看單一 | 「查看單一」分頁輸入 `template_id` 按「查看」；或在清單點該筆的「查看」 | `bash template_manage.sh get <template_id>` | `GET /api/email/template/{id}` |
-| 刪除 | 「刪除」分頁輸入 `template_id` 按「刪除」（會跳出確認）；或在清單點該筆的「刪除」 | `bash template_manage.sh --delete <template_id>` | `DELETE /api/email/template/{id}` |
+| 查看單一 | 「查看單一」分頁輸入 `template_id` 按「查看」；或在清單點該筆的「查看」 | `bash skills/ez-deploy-email-notify/scripts/template_manage.sh get <template_id>` | `GET /api/email/template/{id}` |
+| 刪除 | 「刪除」分頁輸入 `template_id` 按「刪除」（會跳出確認）；或在清單點該筆的「刪除」 | `bash skills/ez-deploy-email-notify/scripts/template_manage.sh --delete <template_id>` | `DELETE /api/email/template/{id}` |
 
 刪除成功後會顯示綠色「✅ 成功」。
 ![alt text](/imgs/verify-07.png)

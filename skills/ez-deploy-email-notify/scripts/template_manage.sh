@@ -20,7 +20,7 @@
 #   source .env.local
 #   source .env.owner1
 #   set +a
-#   bash demo/template_manage.sh
+#   bash skills/ez-deploy-email-notify/scripts/template_manage.sh
 #
 # The positional upload form is an upsert: running it again with the same
 # template_id updates the existing template.
@@ -69,7 +69,7 @@ usage() {
     source .env.local       # API_BASE、SITE_KEY、API_KEY
     source .env.owner1      # TEMPLATE_ID、TEMPLATE_FILE、寄件設定
 
-    bash demo/template_manage.sh
+    bash skills/ez-deploy-email-notify/scripts/template_manage.sh
 
   TEMPLATE_FILE 可使用相對路徑；腳本會先從目前目錄，再從 demo 目錄尋找。
   模板中的 {variable_name} 會自動轉成 allowed_variables，不需要修改腳本。

@@ -1,0 +1,14 @@
+{
+  "name": "uniheart-ez-deploy",
+  "owner": {
+    "name": "Uniheart",
+    "url": "https://github.com/uniheart-tw"
+  },
+  "plugins": [
+    {
+      "name": "ez-deploy-email-notify",
+      "source": "./",
+      "description": "設計 EZ-Deploy Email 通知網頁與 Email Template，檢查並上傳 Template，測試通知 API"
+    }
+  ]
+}
