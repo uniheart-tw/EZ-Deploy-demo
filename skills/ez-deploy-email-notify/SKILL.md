@@ -114,6 +114,15 @@ variables 的 key 要與 Template 完全一致。
 
 - **沒有已部署網址**（頁面還沒上傳）：API 通常回 `403 TENANT_MISMATCH` 或 `ORIGIN_NOT_ALLOWED`。這是預期結果，只證明請求有送達 API 且 `SITE_KEY` 被辨識，**不能證明會寄信**。如實回報，不要說「測試成功」。
 - **有已部署網址**（`https://{網域}/uploads/org_{org_id}/xxx.html`）：腳本會帶入對應的 Origin 與 Referer，可以完整測試。收到 2xx 後請使用者確認信件已收到。
+- **使用者給的是分享短網址**（`https://{網域}/s/xxxx`）：這只是分享外框頁，實際頁面在它的 `<iframe id="contentFrame">` 裡。API 檢查的是 Referer 的 `/uploads/org_{org_id}/` 路徑，所以**不能直接把短網址傳給腳本**（腳本會拒絕）。先用下面的指令取出 iframe 網址，再把結果當成第 4 個參數：
+
+  ```bash
+  curl -sSL '<短網址>' | grep -oE 'src="https?://[^"]*/uploads/org_[^"]*"' | head -1 | sed -E 's/^src="|"$//g'
+  ```
+
+  沒有輸出時，請使用者在瀏覽器開啟短網址，用開發者工具找 `iframe#contentFrame` 的 `src`，把那個網址提供給你。
+
+寄測試信前，先用 `template_manage.sh get <template_id>` 看 `owner_notify_emails`：成功寄信時這些信箱也會收到副本。副本不是使用者本人時，先告知並取得同意，或改上傳一個暫時的 Template（副本設為使用者自己的信箱），測完刪除。收件人不可使用 `example.com` 等不存在的信箱，退信過多可能導致服務被暫停。
 - `INVALID_SITE_KEY`、`NOT_FOUND` 等錯誤見 [references/api-errors.md](references/api-errors.md)。
 
 ### 7. 提醒使用者上傳網頁

@@ -229,7 +229,37 @@ $ez-deploy-email-notify
 | `notify_test` 回 2xx | API 接受請求，請確認信箱收到信 |
 | `notify_test` 回 `TENANT_MISMATCH` / `ORIGIN_NOT_ALLOWED` | 網頁尚未部署時的**預期結果**。只證明請求送達 API，**不證明會寄信** |
 
-網頁還沒上傳到 EZ-Deploy 時，Web App 的實際寄信流程無法完整驗證，因為 API 會檢查網頁的部署網址（Origin / Referer）。想在上傳前就完整測試，可以在提示詞附上已知的部署網址 `https://{網域}/uploads/org_{org_id}/檔名.html`，skill 會用它模擬來源。
+網頁還沒上傳到 EZ-Deploy 時，Web App 的實際寄信流程無法完整驗證，因為 API 會檢查網頁的部署網址（Origin / Referer）。如果網頁已經上傳過，可以在提示詞附上部署網址，skill 會用它模擬來源，完整測試寄信。
+
+### 分享短網址與實際頁面網址
+
+EZ-Deploy「分享」產生的是短網址，例如 `https://ai-works.uniheart.com.tw/s/UHfTAZx`。這個網址只是分享外框頁，真正的網頁放在外框裡的 `<iframe id="contentFrame">` 中，網址形如：
+
+```text
+https://ai-works.uniheart.com.tw/uploads/org_dcb4b1ec/20261203091446-169744cb-test_order.html
+```
+
+API 檢查的是 Referer 裡的 `/uploads/org_{org_id}/` 路徑，所以 CLI 測試（`notify_test.sh`）要用 **iframe 裡的實際網址**。直接給短網址，腳本會拒絕並提示改用實際網址。
+
+取得實際網址的方法，擇一即可：
+
+- **指令**：
+
+  ```bash
+  curl -sSL 'https://ai-works.uniheart.com.tw/s/UHfTAZx' \
+    | grep -oE 'src="https?://[^"]*/uploads/org_[^"]*"' | head -1 | sed -E 's/^src="|"$//g'
+  ```
+
+- **瀏覽器**：開啟短網址，按 F12 開啟開發者工具，在 Elements 找到 `<iframe id="contentFrame" src="...">`，複製 `src` 的值。
+
+你也可以直接把短網址給 skill，skill 會先用上面的指令取出實際網址。
+
+> 一般使用者瀏覽或分享時照常用短網址即可，只有 CLI 測試需要實際網址。
+
+### 寄測試信前的注意事項
+
+- 測試成功會**真的寄信**。收件人請用你自己的信箱，不要用 `example.com` 等不存在的信箱，退信過多可能導致服務被暫停。
+- Template 的 `owner_notify_emails` 也會收到副本。副本不是你本人時，skill 會先問你；可以改用暫時的 Template（副本設成你自己的信箱），測完刪除。
 
 ## ⑥ 上傳網頁並做最後確認
 

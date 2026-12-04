@@ -10,8 +10,12 @@
 # 用法：
 #   bash notify_test.sh <template_id> <收件人 email> '<variables JSON>' [referer_url]
 #
-# referer_url：已部署頁面的完整網址，例如
-#   https://your-host.example/uploads/org_123/drink_order.html
+# referer_url：已部署頁面的完整網址（含 /uploads/org_{org_id}/），例如
+#   https://ai-works.uniheart.com.tw/uploads/org_123/20261203091446-xxxx-drink_order.html
+#   注意：EZ-Deploy 分享短網址 https://{網域}/s/xxxx 只是外框頁，實際頁面在它的
+#   <iframe id="contentFrame" src="..."> 中。請用 iframe 的 src 網址，不要用短網址。
+#   取出 iframe 網址：
+#     curl -sSL '<短網址>' | grep -oE 'src="https?://[^"]*/uploads/org_[^"]*"' | head -1 | sed -E 's/^src="|"$//g'
 #   有提供時，Origin 與 Referer 會模擬真實頁面，可以完整測試寄信。
 #   沒提供時，Origin 使用 API 主機，Referer 使用 API 主機加假路徑。API 通常會回
 #   403 TENANT_MISMATCH 或 ORIGIN_NOT_ALLOWED，這是預期結果（見實戰指南 5.5），
@@ -32,6 +36,15 @@ jq -e 'type == "object"' >/dev/null 2>&1 <<<"$VARS" || { echo "variables 必須�
 # 基於安全，API 主機固定，不接受環境變數覆寫
 BASE="https://ai-works.uniheart.com.tw"
 readonly BASE
+
+if [[ -n "$REFERER_URL" && ! "$REFERER_URL" =~ /uploads/org_[^/]+/ ]]; then
+  echo "❌ referer_url 必須是含 /uploads/org_{org_id}/ 的實際頁面網址：$REFERER_URL" >&2
+  if [[ "$REFERER_URL" =~ /s/[^/]+/?$ ]]; then
+    echo "   這看起來是分享短網址。實際頁面在它的 iframe 中，可用下列指令取出：" >&2
+    echo "   curl -sSL '$REFERER_URL' | grep -oE 'src=\"https?://[^\"]*/uploads/org_[^\"]*\"' | head -1 | sed -E 's/^src=\"|\"\$//g'" >&2
+  fi
+  exit 2
+fi
 
 if [[ -n "$REFERER_URL" ]]; then
   ORIGIN="$(sed -E 's#^(https?://[^/]+).*#\1#' <<<"$REFERER_URL")"

@@ -239,6 +239,7 @@
       <button class="btn" id="btnVerify">驗證金鑰有效性（list）</button>
       <button class="btn secondary" id="btnClear">清除憑證</button>
     </div>
+    <p class="inline-help" id="clearMsg" role="status" aria-live="polite"></p>
     <p class="inline-help">「驗證金鑰有效性」等同 <code>bash skills/ez-deploy-email-notify/scripts/template_manage.sh list</code>：第一次執行 data 為空但 code 為 SUCCESS，代表金鑰有效。</p>
   </div>
 
@@ -322,6 +323,14 @@
       <input type="text" id="delId" placeholder="test_email">
       <div class="btn-group">
         <button class="btn danger" id="btnDelete">刪除</button>
+      </div>
+      <!-- 頁面內確認：EZ-Deploy 分享頁以 sandbox iframe 載入本頁且未開放 allow-modals，confirm() 會被瀏覽器靜默阻擋 -->
+      <div id="delConfirm" class="status warn" hidden>
+        <div class="status-head">確定要刪除 Template「<span id="delConfirmId"></span>」嗎？此動作無法復原。</div>
+        <div class="btn-group" style="padding: 0 14px 14px;">
+          <button class="btn danger" id="btnDeleteConfirm">確認刪除</button>
+          <button class="btn secondary" id="btnDeleteCancel">取消</button>
+        </div>
       </div>
       <div id="deleteStatus"></div>
     </div>
@@ -677,11 +686,26 @@
     renderStatus("getStatus", result);
   }
 
-  async function doDelete() {
+  // 第一步：驗證 template_id 後顯示頁面內確認框（不使用 confirm()，見 #delConfirm 註解）
+  function doDelete() {
     const id = $("delId").value.trim();
     const idErr = validateTemplateId(id);
-    if (idErr) { renderStatus("deleteStatus", { kind: "err", headline: "參數錯誤", extra: "❌ " + idErr }); return; }
-    if (!confirm("確定要刪除 Template「" + id + "」嗎？此動作無法復原。")) return;
+    if (idErr) { hideDeleteConfirm(); renderStatus("deleteStatus", { kind: "err", headline: "參數錯誤", extra: "❌ " + idErr }); return; }
+    $("delConfirmId").textContent = id;
+    $("delConfirm").hidden = false;
+    $("btnDeleteConfirm").focus();
+  }
+
+  function hideDeleteConfirm() {
+    $("delConfirm").hidden = true;
+    $("delConfirmId").textContent = "";
+  }
+
+  // 第二步：使用者在確認框按「確認刪除」才送出 DELETE
+  async function doDeleteConfirmed() {
+    const id = $("delConfirmId").textContent;
+    hideDeleteConfirm();
+    if (!id) return;
     $("btnDelete").disabled = true;
     const result = await apiRequest("DELETE", "/api/email/template/" + encodeURIComponent(id), null, true);
     $("btnDelete").disabled = false;
@@ -716,13 +740,19 @@
   $("btnList").addEventListener("click", () => doList("listStatus"));
   $("btnGet").addEventListener("click", doGet);
   $("btnDelete").addEventListener("click", doDelete);
+  $("btnDeleteConfirm").addEventListener("click", doDeleteConfirmed);
+  $("btnDeleteCancel").addEventListener("click", hideDeleteConfirm);
+  // 確認框顯示後若修改 template_id，收起確認框，避免刪到舊的 id
+  $("delId").addEventListener("input", hideDeleteConfirm);
   $("btnUpload").addEventListener("click", doUpload);
   $("btnParse").addEventListener("click", () => renderParsePreview(parseTemplate($("upHtml").value)));
 
   $("btnClear").addEventListener("click", () => {
     $("siteKey").value = "";
     $("apiKey").value = "";
-    alert("已清除 SITE_KEY 與 API_KEY。");
+    // 不使用 alert()：sandbox iframe 未開放 allow-modals 時會被阻擋
+    $("clearMsg").textContent = "已清除 SITE_KEY 與 API_KEY。";
+    setTimeout(() => { $("clearMsg").textContent = ""; }, 3000);
   });
 
   $("showSite").addEventListener("change", (e) => {
