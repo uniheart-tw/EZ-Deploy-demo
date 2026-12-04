@@ -17,7 +17,8 @@ description: 為網站加上 EZ-Deploy Email 通知功能（訂單確認、預�
 
 ## 憑證規則（最優先）
 
-- 憑證放在開發目錄的 `.env.local`（`API_BASE`、`SITE_KEY`、`API_KEY`），由**使用者自己建立**。
+- 憑證放在開發目錄的 `.env.local`（`SITE_KEY`、`API_KEY`），由**使用者自己建立**。
+- **API 主機不需要也不可以設定。** CLI 腳本基於安全固定使用 `https://ai-works.uniheart.com.tw/`；Web App 使用 `location.origin`。不要要求使用者提供 `API_BASE`，也不要寫進 `.env.local`。
 - **絕不要求使用者把金鑰貼到對話。** 絕不 `cat`、`echo`、印出或回報 `.env.local` 的內容，特別是 `API_KEY`。
 - 只檢查變數名稱是否存在，例如 `grep -c '^export API_KEY=' .env.local`。
 - `API_KEY` 只能由腳本從環境變數讀取，不寫進任何產出的檔案，也不寫進指令參數。
@@ -31,14 +32,13 @@ description: 為網站加上 EZ-Deploy Email 通知功能（訂單確認、預�
 在開發目錄確認：
 
 - `command -v jq curl` 都存在。
-- `.env.local` 存在，且含 `API_BASE`、`SITE_KEY`、`API_KEY` 三個變數名稱。
+- `.env.local` 存在，且含 `SITE_KEY`、`API_KEY` 兩個變數名稱。
 
 任何一項缺少就**停止**，告訴使用者：
 
 > 請先在 EZ-Deploy 後台啟用 Email 服務取得 `SITE_KEY` 與 `API_KEY`（`API_KEY` 只顯示一次），然後自己建立 `.env.local`。內容格式如下（把值換成自己的）：
 >
 > ```bash
-> export API_BASE="https://你的-EZ-Deploy-網域"
 > export SITE_KEY="sk_pub_xxxxxxx"
 > export API_KEY="api_key_xxxxxxx"
 > ```
@@ -87,7 +87,7 @@ set -a; source .env.local; source .env.owner1; set +a
 bash <skill_dir>/scripts/template_manage.sh list
 ```
 
-`list` 成功代表 `API_BASE`、`SITE_KEY`、`API_KEY` 可用。失敗時依 HTTP code 回報（403 是金鑰無效、連線失敗是 `API_BASE` 錯誤），不要繼續。
+`list` 成功代表 `SITE_KEY`、`API_KEY` 可用。失敗時依 HTTP code 回報（403 是金鑰無效、連線失敗是網路問題），不要繼續。
 
 ### 5. 上傳 Template
 

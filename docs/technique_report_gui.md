@@ -99,9 +99,7 @@ EZ-Deploy-demo/
 
 ### 2.3 將管理網頁部署到 EZ-Deploy 並分享
 
-> ⚠️ **不要直接用瀏覽器打開本機檔案（`file://`）。**
-> 管理網頁是從瀏覽器直接呼叫 Email API，API 會檢查請求的來源（Origin / Referer）。若用 `file://` 或任意本機伺服器開啟，來源不被允許，會被擋下而出現錯誤（CORS / `TENANT_MISMATCH` 之類），**不是金鑰的問題**。
->
+
 > 正確做法：把 `demo/template_manage.html` **上傳到 EZ-Deploy 並分享**，從 EZ-Deploy 產生的網址開啟，瀏覽器才會帶上被允許的來源。
 
 部署步驟：
@@ -120,16 +118,8 @@ EZ-Deploy-demo/
 > **憑證不會被存起來**
 > `SITE_KEY` 與 `API_KEY` 只會存在這個頁面的記憶體中。你沒有把它們寫進任何檔案，重新整理頁面後需要重新輸入。這就是網頁版相較於把 Key 寫在 `.env` 檔的安全優勢。
 
-### 2.4 填入憑證（取代 `.env.local`）
+### 2.4 填入憑證
 
-CLI 版是把下列內容放進 `.env.local`：
-
-```bash
-# .env.local（CLI 版才需要）
-export API_BASE="https://ai-works.uniheart-ai.com/"
-export SITE_KEY="sk_pub_xxxxxxxxx"
-export API_KEY="api_key_xxxxxxxxx"
-```
 
 網頁版則是在「① 憑證設定」區塊處理同樣的三個值，其中 `API_BASE` 會自動帶入，通常不需修改：
 
@@ -141,12 +131,6 @@ export API_KEY="api_key_xxxxxxxxx"
 
 > ⚠️ **特別注意：`API_BASE` 會自動使用「當前主機」**
 >
-> 網頁從 EZ-Deploy 分享網址開啟（見 2.3）時，`API_BASE` 會自動帶入**目前瀏覽器網址列上的主機**，API 的來源檢查才會通過，不需要手動輸入。
->
-> 例如網址列是 `https://your-host.example/s/xxxx` 時，`API_BASE` 會是 `https://your-host.example`。即使手動貼上含路徑的網址，送出請求時也只會保留協定 + 主機。
->
-> 若手動改成與當前主機不同的網域，瀏覽器的來源 / CORS 檢查會失敗，出現連線錯誤。用 `file://` 或 localhost 開啟時不會自動帶入，欄位會維持預設值。
->
 > **若使用自定域名（Custom Domain）：** 規則不變，當前網址列上是什麼主機就會自動帶入什麼。下圖即為使用自定域名開啟管理網頁的範例：
 > ![alt text](/imgs/gui-verify-02.png)
 
@@ -155,43 +139,15 @@ export API_KEY="api_key_xxxxxxxxx"
 ---
 ## 第三步：金鑰有效性測試與錯誤排查（網頁版）
 
-> 這是本文件相較於 CLI 版最主要的差異：原本用 `bash skills/ez-deploy-email-notify/scripts/template_manage.sh list` 做的金鑰驗證，改成在網頁上**按一個按鈕**。
 
 ### 3.1 驗證 Site Key 與 API Key
 
 1. 在「① 憑證設定」填好 `API_BASE`、`SITE_KEY`、`API_KEY`。
 2. 按下 **「驗證金鑰有效性（list）」** 按鈕。
 
-這個動作等同 CLI 版的：
+![alt text](/imgs/gui-verify-03.png)
 
-```bash
-source .env.local
-bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
-```
-
-網頁會對 `GET /api/email/template` 發出請求，並把結果顯示在下方的狀態區塊：
-
-* **第一次執行時 data 會是空的**，但只要回應的 `code` 是 `SUCCESS`（HTTP `200`），就代表取得的 `SITE_KEY` 與 `API_KEY` 沒有問題。
-* 確認成功後，即可進入下一步建立 Email Template。
-
-### 3.2 判斷結果
-
-網頁會自動解讀 HTTP 狀態碼，並以顏色與中文說明呈現（綠色成功、紅色失敗），對應關係與 CLI 版一致：
-
-| HTTP Status | Response Code / Message | 可能原因 | 代表什麼 | 網頁呈現 |
-| --- | --- | --- | --- | --- |
-| `200` | `SUCCESS` | Site Key 與 API Key 驗證成功 | 金鑰有效，可以繼續下一步 | 綠色「✅ 成功」 |
-| `403` | `INVALID_API_KEY` | API Key 無效或不存在 | API Key 無法通過驗證 | 紅色「❌ 403」 |
-| `403` | `INVALID_API_KEY` | Site Key 或 API Key 無效 | SITE_KEY 無法通過驗證 | 紅色「❌ 403」 |
-| `400` | `MISSING_REQUIRED_FIELD` 等 | 必填欄位或 JSON 格式問題 | Request 格式不正確 | 紅色「❌ 400」 |
-| `404` | — | 找不到指定的 Template | 該 template_id 不存在 | 紅色「❌ 404」 |
-
-**缺少欄位時：**
-如果沒有填 `API_BASE`、`SITE_KEY` 或 `API_KEY` 就按驗證，網頁不會送出請求，而是直接提示「缺少 API_BASE／SITE_KEY／API_KEY」，對應 CLI 版的錯誤訊息「缺少 API_BASE（或 API_BASE_URL）、SITE_KEY 或 API_KEY」。
-![alt text](/imgs/verify-04.png)
-![alt text](/imgs/verify-05.png)
-
-### 3.3 網頁版特有的錯誤排查：CORS / 連線失敗
+### 3.2 網頁版特有的錯誤排查：CORS / 連線失敗
 
 網頁是從瀏覽器直接呼叫 API，和 CLI 版的 `curl` 不同，會多一層**瀏覽器跨來源（CORS）限制**。
 
@@ -200,12 +156,14 @@ bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 | 紅色「連線失敗」/ `Failed to fetch` | 瀏覽器無法連線或被 CORS 阻擋 | **這通常不是金鑰錯誤。** 確認 `API_BASE` 正確、網路可連線；若是瀏覽器 CORS 阻擋，表示 API 伺服器未允許此頁面的跨來源請求，可改用 `template_manage.sh` 從 CLI 測試金鑰。 |
 | 紅色「❌ 403」 | 金鑰或來源驗證失敗 | 檢查 `SITE_KEY` / `API_KEY` 是否正確。 |
 
+![alt text](/imgs/gui-verify-05.png)
+![alt text](/imgs/gui-verify-04.png)
+
 > **重點：** 「連線失敗 / Failed to fetch」與「403 金鑰錯誤」是兩回事。前者是瀏覽器 / 網路層面的問題，後者才是憑證問題。網頁會分開提示，避免誤判金鑰無效。
 
 ---
 ## 第四步：設計與上傳 Email Template（以點餐系統為例）
 
-> Template HTML 的設計規範與 CLI 版完全相同；差別只在**上傳方式從指令改成網頁操作**。
 
 ### 4.1 設計 Template HTML 規範
 
@@ -279,12 +237,10 @@ bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 
 ### 4.3 本地預覽 HTML
 
-和 CLI 版一樣，可以直接用瀏覽器打開 `demo/templates/test_email.html` 檢查字體、排版，但此時 `{customer_name}`、`{order_id}` 等變數仍只是文字 placeholder。
+可以直接用瀏覽器打開 `demo/templates/test_email.html` 檢查字體、排版，但此時 `{customer_name}`、`{order_id}` 等變數仍只是文字 placeholder。
 ![alt text](/imgs/upload_template-01.png)
 
 ### 4.4 上傳 Template（網頁版）
-
-網頁版不需要 `.env.owner1` 這類環境檔，寄件設定直接在上傳表單中填寫。
 
 操作步驟：
 
@@ -305,45 +261,25 @@ bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 
 6. 按 **「上傳 / 更新」**。
 
-這個動作等同 CLI 版的：
-
-```bash
-source .env.local
-source .env.owner1
-bash skills/ez-deploy-email-notify/scripts/template_manage.sh test_email demo/templates/test_email.html
-```
-
-送出的 Request 與 CLI 版相同（`POST /api/email/template`），payload 包含 `template_id`、`subject_template`、`body_html_template`、`allowed_variables`，以及有填才會帶上的 `from_name` / `reply_to_email` / `owner_notify_emails`。
-
-成功後狀態區會顯示綠色「✅ 成功」與 HTTP `200`，代表 Template 已成功上傳。
-![imgs/upload_template-02.png](/imgs/upload_template-02.png)
-
-> **upsert（新增即更新）：** 用相同的 `template_id` 再上傳一次，就會更新既有的 Template，與 CLI 版行為一致。
+![alt text](/imgs/upload_template-03.png)
 
 ### 4.5 列出 Template，驗證上傳是否成功
 
 切換到 **「列出 / 驗證」** 分頁，按「列出 Templates」。
-網頁會把回傳的 Template 以清單呈現，每一筆後面都有「查看」「刪除」按鈕，方便直接操作。
+網頁會把回傳的 Template 以清單呈現。
 
-這等同 CLI 版的：
-
-```bash
-bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
-```
-![alt text](/imgs/verify-02.png)
-![alt text](/imgs/verify-06.png)
+![alt text](/imgs/upload_template-04.png)
 
 ### 4.6 查看與刪除 Template
 
-| 動作 | 網頁操作 | 對應 CLI 指令 | API |
-| --- | --- | --- | --- |
-| 查看單一 | 「查看單一」分頁輸入 `template_id` 按「查看」；或在清單點該筆的「查看」 | `bash skills/ez-deploy-email-notify/scripts/template_manage.sh get <template_id>` | `GET /api/email/template/{id}` |
-| 刪除 | 「刪除」分頁輸入 `template_id` 按「刪除」（會跳出確認）；或在清單點該筆的「刪除」 | `bash skills/ez-deploy-email-notify/scripts/template_manage.sh --delete <template_id>` | `DELETE /api/email/template/{id}` |
+| 動作 | 網頁操作 | 
+| --- | --- | 
+| 查看單一 | 「查看單一」分頁輸入 `template_id` 按「查看」；或在清單點該筆的「查看」 | 
+| 刪除 | 「刪除」分頁輸入 `template_id` 按「刪除」（會跳出確認）；或在清單點該筆的「刪除」 | 
 
-刪除成功後會顯示綠色「✅ 成功」。
-![alt text](/imgs/verify-07.png)
+「查看單一」。
+![alt text](/imgs/upload_template-05.png)
 
-> 查看與列出只需要 `SITE_KEY`；**上傳與刪除需要 `API_KEY`**。若未填 `API_KEY` 就按上傳 / 刪除，網頁會先提示缺少憑證，不會送出請求。
 
 ---
 ## 第五步：前端系統 HTML 整合與 Local / Deploy 測試
@@ -628,6 +564,6 @@ Total Bounce Count > 20
 「本手冊以 EZ-Deploy-demo 作為前端整合範例，讀者可從 Github Repository 取得原始碼，並依本手冊成功使用 Email 通知服務」
 
 * 網頁版管理介面：`demo/template_manage.html`
-* CLI 版手冊：[`technique_report_manual.md`](./technique_report_manual.md)
+* CLI 版手冊：[`docs/technique_report_manual.md`](./technique_report_manual.md)
 
 [EZ-Deploy-demo GitHub Repository](https://github.com/uniheart-tw/EZ-Deploy-demo.git)

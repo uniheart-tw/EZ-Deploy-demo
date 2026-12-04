@@ -240,12 +240,11 @@ TEMPLATE_FILE="${2:-$SCRIPT_DIR/templates/${TEMPLATE_ID}.html}"
 | Site Secret | `sk_secret_...` | 不可以 | 私密憑證 |
 | Private API Key | `api_key_...` | 不可以 | 上傳 Email Template |
 
-建議共用 `upload_template.sh` 只從 Terminal 環境變數讀取：
+共用 `upload_template.sh` 只從 Terminal 環境變數讀取金鑰。API 主機基於安全固定為 `https://ai-works.uniheart.com.tw/`，寫在腳本中，不需要設定：
 
 ```bash
-API_BASE="${API_BASE:?請先設定 API_BASE}"
-SITE_KEY="${SITE_KEY:?請先設定 SITE_KEY}"
-API_KEY="${API_KEY:?請先設定 API_KEY}"
+SITE_KEY="${SITE_KEY:?缺少 SITE_KEY}"
+API_KEY="${API_KEY:?缺少 API_KEY}"
 ```
 
 不要把真實私密值寫死在腳本、`key.txt`、README、母 prompt 或 Web App。
@@ -253,7 +252,6 @@ API_KEY="${API_KEY:?請先設定 API_KEY}"
 在 macOS Terminal 設定：
 
 ```bash
-export API_BASE="https://你的-EZ-Deploy-網域"
 export SITE_KEY="sk_pub_你的公開SiteKey"
 read -s API_KEY
 export API_KEY
@@ -304,7 +302,7 @@ const CONFIG = {
 部署前只替換：
 
 ```javascript
-API_BASE: 'https://你的-EZ-Deploy-網域',
+API_BASE: 'https://ai-works.uniheart.com.tw',
 SITE_KEY: 'sk_pub_你的公開SiteKey',
 ```
 
@@ -373,7 +371,7 @@ store_name
 正確 notify URL 應類似：
 
 ```text
-https://你的-EZ-Deploy-網域/api/email/notify
+https://ai-works.uniheart.com.tw/api/email/notify
 ```
 
 不應包含：

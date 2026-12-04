@@ -2,7 +2,9 @@
 #
 # notify_test.sh — 用 curl 模擬前端呼叫 /api/email/notify（會實際寄出一封信）
 #
-# 需要環境變數：API_BASE、SITE_KEY（不需要 API_KEY）
+# API 主機基於安全固定為 https://ai-works.uniheart.com.tw/，不需要設定。
+#
+# 需要環境變數：SITE_KEY（不需要 API_KEY）
 #   set -a; source .env.local; set +a
 #
 # 用法：
@@ -11,7 +13,7 @@
 # referer_url：已部署頁面的完整網址，例如
 #   https://your-host.example/uploads/org_123/drink_order.html
 #   有提供時，Origin 與 Referer 會模擬真實頁面，可以完整測試寄信。
-#   沒提供時，Origin 使用 API_BASE，Referer 使用 API_BASE 加假路徑。API 通常會回
+#   沒提供時，Origin 使用 API 主機，Referer 使用 API 主機加假路徑。API 通常會回
 #   403 TENANT_MISMATCH 或 ORIGIN_NOT_ALLOWED，這是預期結果（見實戰指南 5.5），
 #   此時只能證明請求有送達 API，不能證明會寄信。
 #
@@ -23,12 +25,13 @@ VARS="${3:-}"
 REFERER_URL="${4:-}"
 
 [[ -n "$TEMPLATE_ID" && -n "$TO" && -n "$VARS" ]] || { echo "用法：notify_test.sh <template_id> <to> '<variables JSON>' [referer_url]" >&2; exit 2; }
-[[ -n "${API_BASE:-}" && -n "${SITE_KEY:-}" ]] || { echo "缺少 API_BASE 或 SITE_KEY，請先 source .env.local" >&2; exit 2; }
+[[ -n "${SITE_KEY:-}" ]] || { echo "缺少 SITE_KEY，請先 source .env.local" >&2; exit 2; }
 command -v jq >/dev/null || { echo "需要 jq" >&2; exit 2; }
 jq -e 'type == "object"' >/dev/null 2>&1 <<<"$VARS" || { echo "variables 必須是合法的 JSON object" >&2; exit 2; }
 
-BASE="${API_BASE%/}"
-while [[ "$BASE" == */ ]]; do BASE="${BASE%/}"; done
+# 基於安全，API 主機固定，不接受環境變數覆寫
+BASE="https://ai-works.uniheart.com.tw"
+readonly BASE
 
 if [[ -n "$REFERER_URL" ]]; then
   ORIGIN="$(sed -E 's#^(https?://[^/]+).*#\1#' <<<"$REFERER_URL")"

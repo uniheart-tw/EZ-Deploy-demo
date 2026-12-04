@@ -20,8 +20,9 @@
 #   - SITE_KEY   公開 Site Key，格式 sk_pub_xxxxx
 #   - API_KEY    私密 API Key，格式 api_key_xxxxx（切勿外流 / 切勿嵌前端 / 切勿寫死進檔案）
 #
+# API 主機基於安全固定為 https://ai-works.uniheart.com.tw/，不需要設定。
+#
 # 用法：
-#   export API_BASE="https://dev-ai-works.uniheart-ai.com"
 #   export SITE_KEY="sk_pub_xxxxxxxxxxxx"
 #   export API_KEY="api_key_xxxxxxxxxxxx"
 #   bash upload_template.sh
@@ -37,9 +38,12 @@
 set -euo pipefail
 
 # ─── 設定 ────────────────────────────────────────────────────────────────
-API_BASE="https://dev-ai-works.uniheart-ai.com"
-SITE_KEY="sk_pub_9tvpxpg22imoxo9l"
-API_KEY="api_key_mawtec28k31frb0v9ax2520l"
+# 基於安全，API 主機固定，不接受環境變數覆寫
+API_BASE="https://ai-works.uniheart.com.tw"
+readonly API_BASE
+# 金鑰只從環境變數讀取，切勿寫死在此檔案
+SITE_KEY="${SITE_KEY:?缺少 SITE_KEY，請先 export SITE_KEY（或 source .env.local）}"
+API_KEY="${API_KEY:?缺少 API_KEY，請先 export API_KEY（或 source .env.local）}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

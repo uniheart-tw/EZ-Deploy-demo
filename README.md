@@ -66,15 +66,14 @@ cp .env.owner.example .env.owner1
 
 ### `.env.local`
 
-`.env.local` 用來存放 API 連線資訊：
+`.env.local` 用來存放金鑰：
 
 ```bash
-export API_BASE="https://your-api.example.com/"
 export SITE_KEY="sk_pub_xxxxxxx"
 export API_KEY="api_key_xxxxxxx"
 ```
 
-- `API_BASE`：Email API 的基礎 URL。
+- API 主機基於安全固定為 `https://ai-works.uniheart.com.tw/`，已寫在 CLI 腳本中，不需要也不能設定 `API_BASE`。
 - `SITE_KEY`：網站識別金鑰，可提供給前端使用。
 - `API_KEY`：管理 Email Template 的私密金鑰，只能在本機 CLI 或伺服器環境使用。
 

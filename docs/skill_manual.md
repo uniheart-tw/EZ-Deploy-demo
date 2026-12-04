@@ -21,7 +21,8 @@
 | --- | --- | --- |
 | `SITE_KEY` | `sk_pub_...` | 公開金鑰，會寫進前端網頁 |
 | `API_KEY` | `api_key_...` | 私密金鑰，**只顯示一次**，請立刻保存。遺失需「重新產生金鑰」 |
-| `API_BASE` | `https://...` | 你的 EZ-Deploy 主機網址 |
+
+API 主機不需要取得或設定：CLI 腳本基於安全固定使用 `https://ai-works.uniheart.com.tw/`，網頁則自動使用 `location.origin`。
 
 ## ② 取得專案並建立 `.env.local`
 
@@ -39,7 +40,6 @@ cd my-email-site
 用編輯器自己建立 `.env.local`：
 
 ```bash
-export API_BASE="https://你的-EZ-Deploy-網域"
 export SITE_KEY="sk_pub_xxxxxxx"
 export API_KEY="api_key_xxxxxxx"
 ```
@@ -224,7 +224,7 @@ $ez-deploy-email-notify
 | 驗證項目 | 結果的意義 |
 | --- | --- |
 | 靜態檢查通過 | 檔案符合規範，變數一致（啟發式比對） |
-| `list` 成功 | `API_BASE`、`SITE_KEY`、`API_KEY` 可用 |
+| `list` 成功 | `SITE_KEY`、`API_KEY` 可用 |
 | 上傳成功且 `get` 內容一致 | Template 已發布 |
 | `notify_test` 回 2xx | API 接受請求，請確認信箱收到信 |
 | `notify_test` 回 `TENANT_MISMATCH` / `ORIGIN_NOT_ALLOWED` | 網頁尚未部署時的**預期結果**。只證明請求送達 API，**不證明會寄信** |
@@ -245,13 +245,13 @@ Web App 使用 `location.origin` 當 API 位址，所以必須在 EZ-Deploy 的�
 確認資料夾位置與結構，重新載入 VS Code 視窗。Codex 在輸入框輸入 `$`，Claude Code 輸入 `/`。
 
 **skill 說缺少 `.env.local`。**
-依第 ② 節自己建立，並確認有 `API_BASE`、`SITE_KEY`、`API_KEY` 三行。
+依第 ② 節自己建立，並確認有 `SITE_KEY`、`API_KEY` 兩行。
 
 **`list` 回 403。**
 `SITE_KEY` 或 `API_KEY` 無效。到 EZ-Deploy 後台確認，必要時重新產生金鑰。
 
 **連線失敗。**
-`API_BASE` 不正確，或網路無法連線。
+網路無法連線到 `https://ai-works.uniheart.com.tw/`。
 
 **`notify_test` 回 `TENANT_MISMATCH`。**
 網頁未部署時是預期結果。部署後從實際網址測試。

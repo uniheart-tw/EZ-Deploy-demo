@@ -177,7 +177,6 @@ cp .env.local.example .env.local
 得到下面的內容：
 ```bash
 # .env.local
-export API_BASE="https://ai-works.uniheart.com.tw/"
 export SITE_KEY="sk_pub_xxxxxxxxx" #替換成自己的
 export API_KEY="api_key_xxxxxxxxx" #替換成自己的
 ```
@@ -185,7 +184,9 @@ export API_KEY="api_key_xxxxxxxxx" #替換成自己的
 #### 注意事項
 建立.env.local的目的是將這些「環境設定 / 敏感資訊」與 template_manage.sh 的程式碼分開。
 
-這樣 template_manage.sh 不需要把 API Key 直接寫死在 Script 裡，也方便之後更換測試環境
+這樣 template_manage.sh 不需要把 API Key 直接寫死在 Script 裡。
+
+API 主機基於安全固定為 `https://ai-works.uniheart.com.tw/`，已寫在 `template_manage.sh` 中，不需要也不能在 `.env.local` 設定 `API_BASE`。
 
 ---
 
@@ -200,7 +201,6 @@ source .env.local
 確認環境變數是否已載入：
 
 ```bash
-echo $API_BASE
 echo $SITE_KEY
 ```
 
@@ -231,7 +231,7 @@ bash skills/ez-deploy-email-notify/scripts/template_manage.sh list
 | `403`       | `INVALID_API_KEY`       | API Key 無效或不存在          | API Key 無法通過驗證 |
 | `403`       | `INVALID_API_KEY`       | Site Key 或 API Key 無效   | SITE_KEY無法通過驗證     |
 
-如果缺少API_BASE，會得到錯誤：缺少 API_BASE（或 API_BASE_URL）、SITE_KEY 或 API_KEY。
+如果缺少 SITE_KEY 或 API_KEY，會得到錯誤：缺少 SITE_KEY 或 API_KEY。
 ![alt text](/imgs/verify-04.png)
 ![alt text](/imgs/verify-05.png)
 
@@ -493,7 +493,7 @@ const CONFIG = {
 在前端正式部署到 EZ-Deploy 前，可以先使用 `curl` 模擬前端 Request，確認 Email Notify API 可以正常收到請求。
 
 ```bash
-curl -i "$API_BASE/api/email/notify" \
+curl -i "https://ai-works.uniheart.com.tw/api/email/notify" \
   -X POST \
   -H "Content-Type: application/json" \
   -H "X-Site-Key: $SITE_KEY" \

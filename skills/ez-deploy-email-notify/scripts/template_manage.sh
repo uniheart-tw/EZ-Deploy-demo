@@ -12,8 +12,11 @@
 #   <!-- SUBJECT --> ... <!-- /SUBJECT -->
 #   <!-- BODY -->    ... <!-- /BODY -->
 #
+# API host is fixed for security: https://ai-works.uniheart.com.tw/
+# (not configurable; API_BASE / API_BASE_URL environment variables are ignored)
+#
 # Required environment variables:
-#   API_BASE (or API_BASE_URL), SITE_KEY, API_KEY
+#   SITE_KEY, API_KEY
 #
 # Template settings can be kept in an owner profile instead of this script:
 #   set -a
@@ -28,7 +31,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-API_BASE="${API_BASE:-${API_BASE_URL:-}}"
+# 基於安全，API 主機固定，不接受環境變數覆寫
+API_BASE="https://ai-works.uniheart.com.tw"
+readonly API_BASE
 SITE_KEY="${SITE_KEY:-}"
 API_KEY="${API_KEY:-}"
 RESPONSE_FILE=""
@@ -66,7 +71,7 @@ usage() {
 設定方式：
   建議把每個訂閱者的設定放到不同 env 檔，例如 .env.owner1、.env.owner2：
 
-    source .env.local       # API_BASE、SITE_KEY、API_KEY
+    source .env.local       # SITE_KEY、API_KEY
     source .env.owner1      # TEMPLATE_ID、TEMPLATE_FILE、寄件設定
 
     bash skills/ez-deploy-email-notify/scripts/template_manage.sh
@@ -76,7 +81,9 @@ usage() {
   ALLOWED_VARIABLES 只保留作為相容性檢查，未設定時完全由模板推導。
 
 必要環境變數：
-  API_BASE（或 API_BASE_URL）、SITE_KEY、API_KEY
+  SITE_KEY、API_KEY
+
+API 主機固定為 https://ai-works.uniheart.com.tw/，不需要設定。
 
 EOF
 }
@@ -98,13 +105,9 @@ require_jq() {
 }
 
 require_credentials() {
-    if [[ -z "$API_BASE" || -z "$SITE_KEY" || -z "$API_KEY" ]]; then
-        die "缺少 API_BASE（或 API_BASE_URL）、SITE_KEY 或 API_KEY。請先 export 這些變數；若從 env 檔載入，可使用：set -a; source <env-file>; set +a"
+    if [[ -z "$SITE_KEY" || -z "$API_KEY" ]]; then
+        die "缺少 SITE_KEY 或 API_KEY。請先 export 這些變數；若從 env 檔載入，可使用：set -a; source <env-file>; set +a"
     fi
-
-    while [[ "$API_BASE" == */ ]]; do
-        API_BASE="${API_BASE%/}"
-    done
 
     if [[ -z "$RESPONSE_FILE" ]]; then
         RESPONSE_FILE="$(mktemp "${TMPDIR:-/tmp}/template_manage.XXXXXX")"
