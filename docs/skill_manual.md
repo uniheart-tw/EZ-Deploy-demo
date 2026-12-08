@@ -209,7 +209,7 @@ $ez-deploy-email-notify
 | 3 | 執行 `check_template.sh` 靜態檢查 | 不需金鑰 |
 | 4 | 建立 `.env.owner1`，用 `list` 驗證金鑰 | `API_KEY` |
 | 5 | 上傳 Template，再用 `get` 確認內容一致 | `API_KEY` |
-| 6 | 用 `notify_test.sh` 測試通知 API（**會實際寄信**） | `SITE_KEY` |
+| 6 | 用 `notify_test.sh` 測試通知 API（**會實際寄信**） | `SITE_KEY`、`API_KEY` |
 | 7 | 回報結果並提醒你上傳網頁 | |
 
 會停下來問你的情況：
@@ -226,12 +226,32 @@ $ez-deploy-email-notify
 | 靜態檢查通過 | 檔案符合規範，變數一致（啟發式比對） |
 | `list` 成功 | `SITE_KEY`、`API_KEY` 可用 |
 | 上傳成功且 `get` 內容一致 | Template 已發布 |
-| `notify_test` 回 2xx | API 接受請求，請確認信箱收到信 |
-| `notify_test` 回 `TENANT_MISMATCH` / `ORIGIN_NOT_ALLOWED` | 網頁尚未部署時的**預期結果**。只證明請求送達 API，**不證明會寄信** |
+| `notify_test` 回 2xx | Template 與變數都正確，API 已寄出，請確認信箱收到信 |
+| 網頁從 EZ-Deploy 網址送出成功 | 網頁本身（含 ALTCHA 人機驗證）正確 |
 
-網頁還沒上傳到 EZ-Deploy 時，Web App 的實際寄信流程無法完整驗證，因為 API 會檢查網頁的部署網址（Origin / Referer）。如果網頁已經上傳過，可以在提示詞附上部署網址，skill 會用它模擬來源，完整測試寄信。
+`notify_test.sh` 走 API 的**伺服器路徑**：帶 `API_KEY`（`X-Api-Key`），不需要 ALTCHA，也不檢查網頁的部署網址，所以網頁還沒上傳也能完整測試 Template 和寄信。
 
-### 分享短網址與實際頁面網址
+它測不到網頁本身。網頁在瀏覽器送出時要帶 ALTCHA 解答，這部分只能把網頁上傳後，從 EZ-Deploy 網址實際送出一次來驗證（第 ⑥ 節）。
+
+### 網頁的 ALTCHA 人機驗證
+
+瀏覽器呼叫寄信 API 時必須通過 ALTCHA。skill 產生的網頁會自動處理：
+
+- 頁面載入後在背景向 `/api/email/challenge` 取題並解題，不需要使用者點選。一般手機不到 1 秒。
+- 送出時把解答放進 `altcha` 欄位。每道題目只能用一次，送出後自動換新題。
+- 取題失敗時（例如後端尚未啟用 ALTCHA）不帶解答照樣送出，由後端決定是否接受。
+
+### 變數只能放純文字
+
+後端會對所有變數值做 HTML escape。變數裡放 `<tr>`、`<td>` 這類 HTML，信中會直接顯示標籤文字。所以：
+
+- 明細改用 `items_text` 這類純文字變數，一行一個品項。
+- Template 用 `<div style="white-space:pre-line">{items_text}</div>` 保留換行。
+- 每個變數最多 1000 字元，最多 30 個變數。
+
+### 舊版後端：分享短網址與實際頁面網址
+
+這一節只在後端還不支援伺服器路徑時需要（`notify_test` 回 `TENANT_MISMATCH`、`ORIGIN_NOT_ALLOWED` 或 `CAPTCHA_REQUIRED`）。這時要把已部署頁面的實際網址當成第 4 個參數，腳本會一併帶入 Origin 與 Referer。
 
 EZ-Deploy「分享」產生的是短網址，例如 `https://ai-works.uniheart.com.tw/s/UHfTAZx`。這個網址只是分享外框頁，真正的網頁放在外框裡的 `<iframe id="contentFrame">` 中，網址形如：
 
@@ -239,7 +259,7 @@ EZ-Deploy「分享」產生的是短網址，例如 `https://ai-works.uniheart.c
 https://ai-works.uniheart.com.tw/uploads/org_dcb4b1ec/20261203091446-169744cb-test_order.html
 ```
 
-API 檢查的是 Referer 裡的 `/uploads/org_{org_id}/` 路徑，所以 CLI 測試（`notify_test.sh`）要用 **iframe 裡的實際網址**。直接給短網址，腳本會拒絕並提示改用實際網址。
+舊版後端檢查的是 Referer 裡的 `/uploads/org_{org_id}/` 路徑，所以要用 **iframe 裡的實際網址**。直接給短網址，腳本會拒絕並提示改用實際網址。
 
 取得實際網址的方法，擇一即可：
 
@@ -254,7 +274,7 @@ API 檢查的是 Referer 裡的 `/uploads/org_{org_id}/` 路徑，所以 CLI 測
 
 你也可以直接把短網址給 skill，skill 會先用上面的指令取出實際網址。
 
-> 一般使用者瀏覽或分享時照常用短網址即可，只有 CLI 測試需要實際網址。
+> 一般使用者瀏覽或分享時照常用短網址即可，只有舊版後端的 CLI 測試需要實際網址。
 
 ### 寄測試信前的注意事項
 
@@ -283,8 +303,14 @@ Web App 使用 `location.origin` 當 API 位址，所以必須在 EZ-Deploy 的�
 **連線失敗。**
 網路無法連線到 `https://ai-works.uniheart.com.tw/`。
 
-**`notify_test` 回 `TENANT_MISMATCH`。**
-網頁未部署時是預期結果。部署後從實際網址測試。
+**`notify_test` 回 `TENANT_MISMATCH`、`ORIGIN_NOT_ALLOWED` 或 `CAPTCHA_REQUIRED`。**
+後端還不支援伺服器路徑。暫時在第 4 個參數給已部署頁面的實際網址再試（見「舊版後端」一節）。
+
+**網頁送出後顯示「人機驗證失敗或已過期」。**
+ALTCHA 題目過期或已用過。再按一次送出，網頁會用新的題目重送。一直失敗時，確認頁面是從 EZ-Deploy 的 `https://` 網址開啟。
+
+**信中出現 `<tr>`、`<td>` 等標籤文字，或出現 `{items_html}` 這類大括號文字。**
+前者是變數裡放了 HTML：後端會 escape 變數，請改用純文字變數。後者是網頁送出的變數名稱和 Template 對不上，例如網頁已改用 `items_text`，但上傳的 Template 還是 `{items_html}`。重新上傳 Template，並確認網頁與 Template 是同一版。
 
 **送出後顯示「尚未完成部署設定」。**
 `CONFIG.SITE_KEY` 還是 placeholder，換成你的 `sk_pub_...`。

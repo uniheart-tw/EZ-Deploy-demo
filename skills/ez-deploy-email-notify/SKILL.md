@@ -13,7 +13,12 @@ description: 為網站加上 EZ-Deploy Email 通知功能（訂單確認、預�
 
 - `template_manage.sh`：驗證金鑰、上傳、查看、刪除 Email Template。
 - `check_template.sh`：上傳前的靜態檢查。
-- `notify_test.sh`：模擬前端呼叫通知 API。
+- `notify_test.sh`：從 CLI 寄一封測試信（伺服器路徑，帶 `X-Api-Key`，不需要 ALTCHA）。
+
+API 規格以 EZ-Deploy 的 `docs/api/email.md` 為準。和本 skill 最相關的兩條規則：
+
+- **瀏覽器呼叫 notify 必須帶 ALTCHA 解答**（`altcha` 欄位），否則回 `403 CAPTCHA_REQUIRED`。
+- **後端會對所有 `variables` 的值做 HTML escape**。變數裡的 HTML 會以文字顯示，所以變數只能放純文字。
 
 ## 憑證規則（最優先）
 
@@ -66,7 +71,7 @@ description: 為網站加上 EZ-Deploy Email 通知功能（訂單確認、預�
 bash <skill_dir>/scripts/check_template.sh <app>.html templates/<template_id>.html
 ```
 
-腳本檢查標記、Email-safe、placeholder 與 Web App variables key 是否一致、無私密憑證、無 `API_BASE`、`TEMPLATE_ID` 與檔名一致。有 ❌ 就修正後重跑。變數比對是文字比對的啟發式檢查，你還是要自己對照一遍。
+腳本檢查：標記、Email-safe、沒有 `*_html` 變數、變數不超過 30 個、placeholder 與 Web App variables key 一致、無私密憑證、不使用 `API_BASE`、`TEMPLATE_ID` 與檔名一致、有 ALTCHA（取題與 `altcha` 欄位）、沒有 `alert()` / `confirm()` / `prompt()`。有 ❌ 就修正後重跑。這些是文字比對的啟發式檢查，你還是要自己對照一遍。
 
 ### 4. 建立 Template 設定並驗證金鑰
 
@@ -107,20 +112,20 @@ bash <skill_dir>/scripts/template_manage.sh get <template_id>
 這個測試會**實際寄出一封信**。先問使用者要寄到哪個 email（只寄給使用者自己指定的地址），確認後再執行：
 
 ```bash
-bash <skill_dir>/scripts/notify_test.sh <template_id> <收件人> '<variables JSON>' [已部署頁面網址]
+set -a; source .env.local; set +a
+bash <skill_dir>/scripts/notify_test.sh <template_id> <收件人> '<variables JSON>'
 ```
 
-variables 的 key 要與 Template 完全一致。
+腳本走 API 的**伺服器路徑**：同時帶 `X-Site-Key` 與 `X-Api-Key`。伺服器路徑不需要 ALTCHA，也不檢查 Origin / Referer，所以網頁還沒部署也能完整測試寄信。收到 2xx 後請使用者確認信件已收到。
 
-- **沒有已部署網址**（頁面還沒上傳）：API 通常回 `403 TENANT_MISMATCH` 或 `ORIGIN_NOT_ALLOWED`。這是預期結果，只證明請求有送達 API 且 `SITE_KEY` 被辨識，**不能證明會寄信**。如實回報，不要說「測試成功」。
-- **有已部署網址**（`https://{網域}/uploads/org_{org_id}/xxx.html`）：腳本會帶入對應的 Origin 與 Referer，可以完整測試。收到 2xx 後請使用者確認信件已收到。
-- **使用者給的是分享短網址**（`https://{網域}/s/xxxx`）：這只是分享外框頁，實際頁面在它的 `<iframe id="contentFrame">` 裡。API 檢查的是 Referer 的 `/uploads/org_{org_id}/` 路徑，所以**不能直接把短網址傳給腳本**（腳本會拒絕）。先用下面的指令取出 iframe 網址，再把結果當成第 4 個參數：
+- variables 的 key 要與 Template 完全一致，值放純文字（與 Web App 送出的內容相同）。腳本發現值含 HTML 標籤時會警告。
+- 回 `CAPTCHA_REQUIRED`、`TENANT_MISMATCH` 或 `ORIGIN_NOT_ALLOWED`，代表後端還不支援伺服器路徑。這時可以在第 4 個參數給已部署頁面的實際網址（`https://{網域}/uploads/org_{org_id}/xxx.html`），腳本會一併帶入 Origin 與 Referer。分享短網址（`/s/xxxx`）只是外框頁，要先取出 iframe 的網址：
 
   ```bash
   curl -sSL '<短網址>' | grep -oE 'src="https?://[^"]*/uploads/org_[^"]*"' | head -1 | sed -E 's/^src="|"$//g'
   ```
 
-  沒有輸出時，請使用者在瀏覽器開啟短網址，用開發者工具找 `iframe#contentFrame` 的 `src`，把那個網址提供給你。
+- 伺服器路徑**不能**驗證網頁本身的 ALTCHA 是否正確。網頁的實際送出要部署後從 EZ-Deploy 網址測試，回報時列在「還沒驗證」。
 
 寄測試信前，先用 `template_manage.sh get <template_id>` 看 `owner_notify_emails`：成功寄信時這些信箱也會收到副本。副本不是使用者本人時，先告知並取得同意，或改上傳一個暫時的 Template（副本設為使用者自己的信箱），測完刪除。收件人不可使用 `example.com` 等不存在的信箱，退信過多可能導致服務被暫停。
 - `INVALID_SITE_KEY`、`NOT_FOUND` 等錯誤見 [references/api-errors.md](references/api-errors.md)。
@@ -137,7 +142,7 @@ ALLOWED_VARIABLES='["變數1","變數2"]'
 ```
 
 - 已驗證：靜態檢查、金鑰可用、Template 已上傳且內容一致，以及 API 測試的實際結果。
-- 還沒驗證：頁面從 EZ-Deploy 網址開啟後的實際寄信流程。
+- 還沒驗證：頁面從 EZ-Deploy 網址開啟後的實際寄信流程，包含網頁的 ALTCHA。
 - 下一步：把 `[app].html` 上傳到 EZ-Deploy，從 EZ-Deploy 產生的網址開啟，實際送出一次並確認收到信。
 
 Web App 使用 `location.origin`，所以用 `file://` 開啟時 API 呼叫一定會失敗。
@@ -154,27 +159,66 @@ const CONFIG = {
 
 - **不要設定 `API_BASE`**，API 位址直接用 `location.origin`。
 - `SITE_KEY` 還是 placeholder 時，送出前停止 fetch，提示「尚未完成部署設定」。
-- 絕不寫入 `sk_secret_...`、`api_key_...`、密碼等私密憑證。
+- 絕不寫入 `sk_secret_...`、`api_key_...`、`X-Api-Key`、密碼等私密憑證。`X-Api-Key` 只能用在伺服器端。
+
+### ALTCHA 人機驗證（瀏覽器路徑必填）
+
+流程：
+
+1. `GET ${location.origin}/api/email/challenge`（不需要任何 header），回應的 `data` 是 `{algorithm, challenge, salt, signature, maxnumber}`。
+2. 從 `0` 到 `maxnumber` 找出 `number`，使 `SHA-256(salt + number)` 的小寫十六進位字串等於 `challenge`。用 `crypto.subtle.digest`，每次都 `await`，畫面不會卡住。
+3. `altcha = btoa(JSON.stringify({algorithm, challenge, number, salt, signature}))`，放進 notify body 的 `altcha` 欄位。
+4. 每道題目**只能用一次**且會過期。每次送出後，不論成功或失敗，都作廢舊解答並重新取題。
+
+要求：
+
+- 頁面載入時就在背景取題解題，按送出時通常已完成。畫面顯示驗證狀態（驗證中／已完成／失敗）。
+- 自己實作解題程式，直接寫在頁面裡，不載入外部 script 或 CDN。
+- 取題失敗時不帶 `altcha` 照樣送出，由後端決定（需要驗證的後端會回 `CAPTCHA_REQUIRED`，頁面顯示對應訊息）。這讓同一個頁面在後端啟用 ALTCHA 前後都能運作，安全性由後端負責。
+- `CAPTCHA_REQUIRED`、`CAPTCHA_INVALID` 時提示「請再按一次送出」，並保留使用者資料。
+
+範例：
 
 ```javascript
+async function solveAltcha() {
+  const res = await fetch(`${location.origin}/api/email/challenge`);
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || !body.data || !body.data.challenge) throw new Error('無法取得人機驗證題目');
+  const ch = body.data, enc = new TextEncoder(), max = Number(ch.maxnumber) || 100000;
+  for (let n = 0; n <= max; n++) {
+    const hex = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(ch.salt + n))))
+      .map(b => b.toString(16).padStart(2, '0')).join('');
+    if (hex === ch.challenge) {
+      return btoa(JSON.stringify({ algorithm: ch.algorithm || 'SHA-256', challenge: ch.challenge,
+        number: n, salt: ch.salt, signature: ch.signature }));
+    }
+  }
+  throw new Error('人機驗證解題失敗');
+}
+
 fetch(`${location.origin}/api/email/notify`, {
   method: 'POST',
   headers: { 'X-Site-Key': CONFIG.SITE_KEY, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ template_id: CONFIG.TEMPLATE_ID, to: customerEmail, variables })
+  body: JSON.stringify({ template_id: CONFIG.TEMPLATE_ID, to: customerEmail, variables, altcha })
 });
 ```
 
-- `to` 先通過基本 Email 格式驗證。
+### 送出與錯誤處理
+
+- `to` 必須是**單一** Email，先通過格式驗證（不可含逗號、分號、空白）。
 - `Origin`、`Referer` 由瀏覽器附加，不可在 JS 設定，也不可設 `no-referrer`。
 - 安全解析 JSON 與非 JSON 的錯誤回應，並處理 [references/api-errors.md](references/api-errors.md) 的 code。
+- **不可使用 `alert()`、`confirm()`、`prompt()`。** EZ-Deploy 分享頁用 sandbox iframe 載入網頁且沒有開放 `allow-modals`，這三個函式會被瀏覽器靜默擋掉（`confirm()` 直接回傳 `false`）。所有提示與確認都做成頁面內的元素。
 
 ### 變數
 
-- 以需求設計語意清楚的 snake_case。常見：`store_name`、`customer_name`、`customer_email`、`notes`、`order_id` / `booking_id` / `registration_id`、`customer_phone`、`items_html` / `services_html` / `details_html`、`total`、`booking_date`、`booking_time`。
+- 以需求設計語意清楚的 snake_case。常見：`store_name`、`customer_name`、`customer_email`、`notes`、`order_id` / `booking_id` / `registration_id`、`customer_phone`、`items_text` / `services_text` / `details_text`、`total`、`booking_date`、`booking_time`。
 - 不適用的不要加。同一概念只用一個名稱。
-- `store_name` 由 `escapeHtml(CONFIG.STORE_NAME)` 傳入。
-- 多筆明細只選一個 `*_html` 名稱，只能由程式用固定的 Email-safe 標記產生，資料文字先 escape。Subject 不可使用 `*_html` 變數。
-- 三個集合必須相同：Web App `variables` 的 key、Template 的 `{placeholder}`、部署資訊的 `ALLOWED_VARIABLES`。Template 至少使用每個變數一次，不可有多餘 placeholder。
+- **變數值只放純文字，不放 HTML，也不要先 escape。** 後端會對每個值做 HTML escape：放 HTML 會在信中顯示標籤文字；先 escape 會變成雙重 escape（`&` 顯示成 `&amp;`）。網頁畫面上顯示使用者輸入時，仍然要自己 escape。
+- **不可使用 `*_html` 變數名稱。** 多筆明細改用 `*_text`，以 `\n` 分隔，一行一個項目，例如 `黑糖珍珠鮮奶（半糖・少冰）× 2　NT$190`。
+- 選填欄位沒填時傳 `（無）` 等文字，避免信中出現空白欄位。
+- 後端限制：最多 **30 個 key**，每個值最長 **1000 字元**，整個請求最大 64 KB，超過回 `400 INVALID_FIELD_VALUE`。送出前先檢查，明細太長時提示使用者分單。
+- 三個集合必須相同：Web App `variables` 的 key、Template 的 `{placeholder}`、部署資訊的 `ALLOWED_VARIABLES`。Template 至少使用每個變數一次，不可有多餘 placeholder。後端不會因為 key 對不上而報錯，對不上的 placeholder 會原樣出現在信中，所以務必對照。
 
 ### Email Template 格式
 
@@ -192,11 +236,19 @@ fetch(`${location.origin}/api/email/notify`, {
 
 - 使用 inline CSS 與 table layout，支援手機 Email App。不用 JavaScript、外部 CSS、外部字型。
 - 至少顯示：`{store_name}`、單號與狀態、需求指定的內容、顧客資料、金額（適用時）、備註。
+- 版面 HTML 由 Template 自己寫（後端不會 escape Template 本身）。多行的純文字變數放在保留換行的容器裡：
+
+  ```html
+  <div style="white-space:pre-line;line-height:1.7">{items_text}</div>
+  ```
+
+  備註這類使用者可能輸入換行的欄位，也加上 `white-space:pre-line`。
+- Subject 是純文字，後端會移除換行字元。
 
 ### 安全
 
 - 驗證必填、Email、正整數、日期、時段、必要選項。
-- 進入 HTML 的文字一律 escape `& < > " '`。使用者輸入不可直接進 `innerHTML` 或 Email HTML。
+- 網頁畫面上，進入 HTML 的文字一律 escape `& < > " '`，使用者輸入不可直接進 `innerHTML`。送給 API 的 `variables` 則傳原始純文字，由後端 escape。
 - 不收集信用卡號、CVV、密碼、身分證號。前端金額只供 Demo。
 - 不使用真實品牌 Logo、商標、官方圖片或文案。
 - 用 data URL favicon，避免請求受保護的 `/favicon.ico`。
@@ -207,6 +259,9 @@ fetch(`${location.origin}/api/email/notify`, {
 - [ ] 檔案完整，沒有 TODO、省略號
 - [ ] 有 viewport、`<html lang="zh-Hant">`、手機優先 RWD、觸控按鈕約 44px 以上、可見的 focus
 - [ ] 必填、Email、數量驗證完整，有送出前摘要與返回修改，並防止重複送出
+- [ ] 有 ALTCHA：載入時取題解題、notify 帶 `altcha`、每次送出後重新取題
+- [ ] 變數只有純文字，沒有 `*_html`，沒有先 escape，每個值不超過 1000 字元
+- [ ] 沒有 `alert()` / `confirm()` / `prompt()`
 - [ ] `check_template.sh` 全部通過
 - [ ] 沒有輸出或寫入任何私密憑證
 - [ ] 回覆列出「已驗證」與「還沒驗證」，並提醒上傳網頁到 EZ-Deploy

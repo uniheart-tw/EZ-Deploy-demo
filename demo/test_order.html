@@ -34,7 +34,13 @@
 
     button {
       padding: 8px 16px;
+      min-height: 44px;
       cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
     }
 
     input {
@@ -52,6 +58,27 @@
     #message {
       margin-top: 20px;
       padding: 12px;
+      white-space: pre-line;
+    }
+
+    #message:empty {
+      display: none;
+    }
+
+    #message.ok {
+      background: #ecfdf3;
+      color: #067647;
+    }
+
+    #message.err {
+      background: #fef3f2;
+      color: #b42318;
+    }
+
+    #verify {
+      margin: 10px 0;
+      font-size: 14px;
+      color: #667085;
     }
   </style>
 </head>
@@ -68,6 +95,7 @@
         type="text"
         id="customer-name"
         placeholder="請輸入姓名"
+        maxlength="50"
       >
     </label>
 
@@ -77,6 +105,7 @@
         type="email"
         id="customer-email"
         placeholder="example@mail.com"
+        maxlength="254"
       >
     </label>
   </div>
@@ -133,20 +162,31 @@
     </p>
   </div>
 
+  <!-- ALTCHA 人機驗證狀態：頁面載入後在背景自動完成，不需要點選 -->
+  <div id="verify" role="status" aria-live="polite">準備人機驗證…</div>
+
   <button
+    id="send-button"
     style="width:100%;"
     onclick="sendOrder()"
   >
     確認訂單並寄送 Email
   </button>
 
-  <div id="message"></div>
+  <!--
+    訊息直接顯示在頁面上，不使用 alert()。
+    EZ-Deploy 分享頁用 sandbox iframe 載入本頁，alert()/confirm() 會被瀏覽器擋掉。
+  -->
+  <div id="message" role="alert"></div>
 
 
   <script>
 
     /*
      * Email API 設定
+     *
+     * API 位址直接使用目前主機（location.origin），不需設定。
+     * 本頁必須從 EZ-Deploy 部署網址開啟，用 file:// 開啟無法寄信。
      */
     const CONFIG = {
       SITE_KEY: 'sk_pub_xxxx',
@@ -158,6 +198,19 @@
      * 購物車
      */
     let cart = [];
+
+
+    /*
+     * 在頁面上顯示訊息（取代 alert）
+     */
+    function showMessage(text, kind) {
+
+      const el = document.getElementById('message');
+
+      el.textContent = text;
+
+      el.className = kind || '';
+    }
 
 
     /*
@@ -245,6 +298,129 @@
 
 
     /*
+     * ALTCHA 人機驗證
+     *
+     * 1. 向 GET /api/email/challenge 取得題目
+     * 2. 找出 number，使 SHA-256(salt + number) 等於 challenge
+     * 3. 把結果編成 base64，放進 notify 的 altcha 欄位
+     *
+     * 每道題目只能用一次，而且有到期時間，所以每次送出後都要重新取題。
+     */
+    let altchaPayload = null;
+    let altchaPending = null;
+
+    function setVerify(text) {
+      document.getElementById('verify').textContent = text;
+    }
+
+    function toHex(buffer) {
+
+      return Array.from(new Uint8Array(buffer))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+
+    async function solveAltcha() {
+
+      const res = await fetch(`${location.origin}/api/email/challenge`);
+
+      const body = await res.json().catch(() => null);
+
+      if (!res.ok || !body || !body.data || !body.data.challenge) {
+        throw new Error('無法取得人機驗證題目');
+      }
+
+      const ch = body.data;
+
+      const encoder = new TextEncoder();
+
+      const max = Number(ch.maxnumber) || 100000;
+
+      for (let n = 0; n <= max; n++) {
+
+        const digest = await crypto.subtle.digest(
+          'SHA-256',
+          encoder.encode(ch.salt + n)
+        );
+
+        if (toHex(digest) === ch.challenge) {
+
+          return btoa(JSON.stringify({
+            algorithm: ch.algorithm || 'SHA-256',
+            challenge: ch.challenge,
+            number: n,
+            salt: ch.salt,
+            signature: ch.signature
+          }));
+        }
+      }
+
+      throw new Error('人機驗證解題失敗');
+    }
+
+    // 取題並解題；重複呼叫時共用同一個進行中的工作
+    function prepareAltcha() {
+
+      if (altchaPayload) {
+        return Promise.resolve(altchaPayload);
+      }
+
+      if (!altchaPending) {
+
+        setVerify('人機驗證中…');
+
+        altchaPending = solveAltcha()
+          .then(payload => {
+            altchaPayload = payload;
+            setVerify('✅ 已完成人機驗證');
+            return payload;
+          })
+          .catch(error => {
+            setVerify('⚠️ 無法完成人機驗證');
+            throw error;
+          })
+          .finally(() => {
+            altchaPending = null;
+          });
+      }
+
+      return altchaPending;
+    }
+
+    // 題目用過就作廢，並在背景重新取題
+    function resetAltcha() {
+
+      altchaPayload = null;
+
+      prepareAltcha().catch(() => {});
+    }
+
+
+    /*
+     * API 錯誤碼轉成中文說明
+     */
+    function errorMessage(result) {
+
+      const messages = {
+        CAPTCHA_REQUIRED: '缺少人機驗證，請再按一次送出。',
+        CAPTCHA_INVALID: '人機驗證失敗或已過期，請再按一次送出。',
+        INVALID_SITE_KEY: 'SITE_KEY 無效，請檢查 CONFIG.SITE_KEY。',
+        ORIGIN_NOT_ALLOWED: '此網域不被允許，請從 EZ-Deploy 部署網址開啟本頁。',
+        TENANT_MISMATCH: '頁面路徑與 SITE_KEY 所屬組織不符，請從正確的 EZ-Deploy 部署網址開啟。',
+        NOT_FOUND: '找不到 Email Template，請確認已上傳且 TEMPLATE_ID 一致。',
+        INVALID_FIELD_VALUE: '資料格式不符：' + (result && result.message || ''),
+        RATE_LIMITED: '送出太頻繁，請稍後再試。'
+      };
+
+      const code = result && result.code;
+
+      return messages[code] ||
+        (result && (result.message || result.code)) ||
+        'Unknown error';
+    }
+
+
+    /*
      * 送出訂單
      */
     async function sendOrder() {
@@ -256,17 +432,22 @@
         document.getElementById('customer-email').value.trim();
 
       if (!customerName) {
-        alert('請輸入姓名');
+        showMessage('請輸入姓名', 'err');
         return;
       }
 
-      if (!customerEmail) {
-        alert('請輸入 Email');
+      if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(customerEmail)) {
+        showMessage('請輸入正確的 Email', 'err');
         return;
       }
 
       if (cart.length === 0) {
-        alert('請至少選擇一項餐點');
+        showMessage('請至少選擇一項餐點', 'err');
+        return;
+      }
+
+      if (/^sk_pub_x+$/i.test(CONFIG.SITE_KEY)) {
+        showMessage('尚未完成部署設定：請把 CONFIG.SITE_KEY 換成你的公開 SITE_KEY', 'err');
         return;
       }
 
@@ -288,33 +469,25 @@
 
 
       /*
-       * 將購物車轉成 Email HTML
+       * 將購物車轉成「純文字」明細，一行一個品項
+       *
+       * 後端會對所有 variables 的值做 HTML escape，
+       * 所以不能在變數裡放 <tr>、<td> 等 HTML，否則信中會直接顯示這些標籤。
        *
        * Email Template 中：
        *
-       * <table>
-       *   <tbody>
-       *     {items_html}
-       *   </tbody>
-       * </table>
+       * <div style="white-space: pre-line;">{items_text}</div>
        *
-       * 因此這裡每一筆資料要產生一個 <tr>。
+       * white-space: pre-line 會保留這裡的換行。
        */
-      const itemsHtml = cart.map(item => {
+      const itemsText = cart.map(item => {
 
         const subtotal =
           item.price * item.qty;
 
-        return `
-          <tr>
-            <td>${item.name}</td>
-            <td>${item.qty}</td>
-            <td>NT$${item.price}</td>
-            <td>NT$${subtotal}</td>
-          </tr>
-        `;
+        return `${item.name} × ${item.qty}　單價 NT$${item.price}　小計 NT$${subtotal}`;
 
-      }).join('');
+      }).join('\n');
 
 
       /*
@@ -322,8 +495,10 @@
        *
        * {order_id}
        * {customer_name}
-       * {items_html}
+       * {items_text}
        * {total}
+       *
+       * 值直接放原始文字，不要自己先 escape，後端會處理。
        */
       const payload = {
 
@@ -337,13 +512,36 @@
 
           customer_name: customerName,
 
-          items_html: itemsHtml,
+          items_text: itemsText,
 
           total: `NT$${totalAmount}`
 
         }
 
       };
+
+
+      const button = document.getElementById('send-button');
+
+      button.disabled = true;
+
+      showMessage('');
+
+
+      /*
+       * 取得 ALTCHA 解答，放進 altcha 欄位
+       *
+       * 取題失敗時（例如後端尚未提供 /api/email/challenge）不帶 altcha 照樣送出，
+       * 由後端決定是否接受：需要驗證的後端會回 CAPTCHA_REQUIRED。
+       */
+      try {
+
+        payload.altcha = await prepareAltcha();
+
+      } catch (error) {
+
+        console.warn('ALTCHA 取題失敗，改為不帶 altcha 送出', error);
+      }
 
 
       try {
@@ -370,15 +568,17 @@
 
 
         const result =
-          await response.json();
+          await response.json().catch(() => null);
 
 
         if (response.ok) {
 
-          document.getElementById('message').innerText =
+          showMessage(
             `訂單成功送出！
              訂單編號：${orderId}
-             確認信已寄送至 ${customerEmail}`;
+             確認信已寄送至 ${customerEmail}`,
+            'ok'
+          );
 
           cart = [];
 
@@ -386,19 +586,37 @@
 
         } else {
 
-          document.getElementById('message').innerText =
+          showMessage(
             `訂單送出失敗：
-             ${result.message || result.code || 'Unknown error'}`;
+             ${errorMessage(result)}`,
+            'err'
+          );
 
         }
 
       } catch (error) {
 
-        document.getElementById('message').innerText =
-          '無法連線到 Email API，請稍後再試。';
+        showMessage('無法連線到 Email API，請稍後再試。', 'err');
 
         console.error(error);
+
+      } finally {
+
+        // 題目只能用一次，不論成功或失敗都重新取題
+        resetAltcha();
+
+        button.disabled = false;
       }
+    }
+
+
+    /*
+     * 頁面載入後先在背景完成人機驗證，按下送出時通常已經準備好
+     */
+    if (location.protocol === 'https:' || location.protocol === 'http:') {
+      prepareAltcha().catch(() => {});
+    } else {
+      setVerify('請從 EZ-Deploy 部署網址開啟本頁');
     }
 
   </script>

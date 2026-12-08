@@ -1,96 +1,99 @@
 #!/usr/bin/env bash
 #
-# notify_test.sh — 用 curl 模擬前端呼叫 /api/email/notify（會實際寄出一封信）
+# notify_test.sh — 從 CLI 呼叫 POST /api/email/notify 寄一封測試信（會實際寄出）
+#
+# 使用 API 文件的「伺服器路徑」：同時帶 X-Site-Key 與 X-Api-Key。
+# 伺服器路徑不需要 ALTCHA，也不檢查 Origin / Referer，所以網頁還沒部署也能完整測試。
+# （瀏覽器路徑才需要 ALTCHA；CLI 不應該去解 ALTCHA 題目。）
 #
 # API 主機基於安全固定為 https://ai-works.uniheart.com.tw/，不需要設定。
 #
-# 需要環境變數：SITE_KEY（不需要 API_KEY）
+# 需要環境變數：SITE_KEY、API_KEY
 #   set -a; source .env.local; set +a
 #
 # 用法：
-#   bash notify_test.sh <template_id> <收件人 email> '<variables JSON>' [referer_url]
+#   bash notify_test.sh <template_id> <收件人 email> '<variables JSON>' [page_url]
 #
-# referer_url：已部署頁面的完整網址（含 /uploads/org_{org_id}/），例如
-#   https://ai-works.uniheart.com.tw/uploads/org_123/20261203091446-xxxx-drink_order.html
-#   注意：EZ-Deploy 分享短網址 https://{網域}/s/xxxx 只是外框頁，實際頁面在它的
-#   <iframe id="contentFrame" src="..."> 中。請用 iframe 的 src 網址，不要用短網址。
-#   取出 iframe 網址：
+# page_url（選填，只給尚未支援伺服器路徑的舊版後端使用）：
+#   已部署頁面的實際網址（含 /uploads/org_{org_id}/）。有提供時會一併帶入 Origin / Referer。
+#   新版後端在伺服器路徑會忽略這兩個 header。
+#   分享短網址 https://{網域}/s/xxxx 只是外框頁，請改用它 iframe 的 src：
 #     curl -sSL '<短網址>' | grep -oE 'src="https?://[^"]*/uploads/org_[^"]*"' | head -1 | sed -E 's/^src="|"$//g'
-#   有提供時，Origin 與 Referer 會模擬真實頁面，可以完整測試寄信。
-#   沒提供時，Origin 使用 API 主機，Referer 使用 API 主機加假路徑。API 通常會回
-#   403 TENANT_MISMATCH 或 ORIGIN_NOT_ALLOWED，這是預期結果（見實戰指南 5.5），
-#   此時只能證明請求有送達 API，不能證明會寄信。
 #
 set -uo pipefail
 
 TEMPLATE_ID="${1:-}"
 TO="${2:-}"
 VARS="${3:-}"
-REFERER_URL="${4:-}"
+PAGE_URL="${4:-}"
 
-[[ -n "$TEMPLATE_ID" && -n "$TO" && -n "$VARS" ]] || { echo "用法：notify_test.sh <template_id> <to> '<variables JSON>' [referer_url]" >&2; exit 2; }
-[[ -n "${SITE_KEY:-}" ]] || { echo "缺少 SITE_KEY，請先 source .env.local" >&2; exit 2; }
+[[ -n "$TEMPLATE_ID" && -n "$TO" && -n "$VARS" ]] || { echo "用法：notify_test.sh <template_id> <to> '<variables JSON>' [page_url]" >&2; exit 2; }
+[[ -n "${SITE_KEY:-}" && -n "${API_KEY:-}" ]] || { echo "缺少 SITE_KEY 或 API_KEY，請先 set -a; source .env.local; set +a" >&2; exit 2; }
+[[ "$API_KEY" != sk_pub_* ]] || { echo "API_KEY 不可以是 sk_pub_ 開頭的公開金鑰" >&2; exit 2; }
 command -v jq >/dev/null || { echo "需要 jq" >&2; exit 2; }
 jq -e 'type == "object"' >/dev/null 2>&1 <<<"$VARS" || { echo "variables 必須是合法的 JSON object" >&2; exit 2; }
+# 與後端相同的輸入限制（docs/api/email.md）
+jq -e 'length <= 30' >/dev/null <<<"$VARS" || { echo "variables 最多 30 個 key" >&2; exit 2; }
+TOO_LONG="$(jq -r 'to_entries[] | select((.value|tostring|length) > 1000) | .key' <<<"$VARS" | head -1)"
+[[ -z "$TOO_LONG" ]] || { echo "variables.$TOO_LONG 超過 1000 字元" >&2; exit 2; }
+HTML_VAL="$(jq -r 'to_entries[] | select(.value|tostring|test("<[A-Za-z/!]")) | .key' <<<"$VARS" | head -1)"
+[[ -z "$HTML_VAL" ]] || echo "⚠️ variables.$HTML_VAL 含 HTML 標籤。後端會 escape 所有變數，信中會以文字顯示這些標籤。" >&2
 
 # 基於安全，API 主機固定，不接受環境變數覆寫
 BASE="https://ai-works.uniheart.com.tw"
 readonly BASE
 
-if [[ -n "$REFERER_URL" && ! "$REFERER_URL" =~ /uploads/org_[^/]+/ ]]; then
-  echo "❌ referer_url 必須是含 /uploads/org_{org_id}/ 的實際頁面網址：$REFERER_URL" >&2
-  if [[ "$REFERER_URL" =~ /s/[^/]+/?$ ]]; then
+if [[ -n "$PAGE_URL" && ! "$PAGE_URL" =~ ^https://[^/]+/uploads/org_[^/]+/ ]]; then
+  echo "❌ page_url 必須是含 /uploads/org_{org_id}/ 的實際頁面網址：$PAGE_URL" >&2
+  if [[ "$PAGE_URL" =~ /s/[^/]+/?$ ]]; then
     echo "   這看起來是分享短網址。實際頁面在它的 iframe 中，可用下列指令取出：" >&2
-    echo "   curl -sSL '$REFERER_URL' | grep -oE 'src=\"https?://[^\"]*/uploads/org_[^\"]*\"' | head -1 | sed -E 's/^src=\"|\"\$//g'" >&2
+    echo "   curl -sSL '$PAGE_URL' | grep -oE 'src=\"https?://[^\"]*/uploads/org_[^\"]*\"' | head -1 | sed -E 's/^src=\"|\"\$//g'" >&2
   fi
   exit 2
-fi
-
-if [[ -n "$REFERER_URL" ]]; then
-  ORIGIN="$(sed -E 's#^(https?://[^/]+).*#\1#' <<<"$REFERER_URL")"
-  REFERER="$REFERER_URL"
-  MODE="已部署頁面模擬"
-else
-  ORIGIN="$BASE"
-  REFERER="$BASE/local-test"
-  MODE="本地模擬（無部署網址）"
 fi
 
 PAYLOAD="$(jq -n --arg t "$TEMPLATE_ID" --arg to "$TO" --argjson v "$VARS" '{template_id:$t,to:$to,variables:$v}')"
 OUT="$(mktemp "${TMPDIR:-/tmp}/notify_test.XXXXXX")"
 trap 'rm -f "$OUT"' EXIT
 
-echo "模式：$MODE"
-echo "Origin：$ORIGIN"
-echo "Referer：$REFERER"
+# 金鑰經由 stdin 傳給 curl（-H @-），不出現在程序參數列（ps）中
+HEADERS="$(printf 'X-Site-Key: %s\nX-Api-Key: %s\nContent-Type: application/json\n' "$SITE_KEY" "$API_KEY")"
+if [[ -n "$PAGE_URL" ]]; then
+  ORIGIN="$(sed -E 's#^(https://[^/]+).*#\1#' <<<"$PAGE_URL")"
+  HEADERS="$HEADERS"$'\n'"Origin: $ORIGIN"$'\n'"Referer: $PAGE_URL"
+  echo "模式：伺服器路徑（X-Api-Key），並帶入 Origin / Referer：$PAGE_URL"
+else
+  echo "模式：伺服器路徑（X-Api-Key）"
+fi
 echo
 
-CODE="$(curl -sS -o "$OUT" -w '%{http_code}' -X POST "$BASE/api/email/notify" \
-  -H "Content-Type: application/json" \
-  -H "X-Site-Key: $SITE_KEY" \
-  -H "Origin: $ORIGIN" \
-  -H "Referer: $REFERER" \
-  -d "$PAYLOAD")" || { echo "❌ 無法連線到 $BASE" >&2; exit 1; }
+CODE="$(printf '%s\n' "$HEADERS" | curl -sS -o "$OUT" -w '%{http_code}' -X POST "$BASE/api/email/notify" \
+  -H @- --data-binary "$PAYLOAD")" || { echo "❌ 無法連線到 $BASE" >&2; exit 1; }
 
 echo "HTTP $CODE"
 jq . "$OUT" 2>/dev/null || cat "$OUT"
 echo
 
-# 回應的 error code 欄位名稱不確定，直接在回應內容中比對已知的 code
-ERR="$(grep -oE 'TENANT_MISMATCH|ORIGIN_NOT_ALLOWED|INVALID_SITE_KEY|NOT_FOUND|EMAIL_QUOTA_EXCEEDED|RATE_LIMITED|SITE_DISABLED|SITE_SUSPENDED|MISSING_REQUIRED_FIELD' "$OUT" | head -1 || true)"
+ERR="$(jq -r '.code // empty' "$OUT" 2>/dev/null || true)"
+MSG="$(jq -r '.message // empty' "$OUT" 2>/dev/null || true)"
 case "$CODE" in
-  2??) echo "✅ API 接受請求，請到 $TO 確認是否收到信件。" ;;
+  2??) echo "✅ API 接受請求，請到 $TO 確認是否收到信件（Template 的 owner_notify_emails 也會收到副本）。" ;;
   *)
     case "$ERR" in
+      INVALID_API_KEY)    echo "❌ INVALID_API_KEY：API_KEY 不正確，或與 SITE_KEY 不是同一組。" ;;
+      INVALID_SITE_KEY)   echo "❌ INVALID_SITE_KEY：SITE_KEY 不正確。" ;;
+      NOT_FOUND)          echo "❌ NOT_FOUND：Template 不存在或 template_id 不一致。" ;;
+      INVALID_FIELD_VALUE|MISSING_REQUIRED_FIELD) echo "❌ $ERR：$MSG" ;;
+      RATE_LIMITED)       echo "❌ RATE_LIMITED：送出太頻繁（同一 IP 每分鐘有上限），請稍後再試。" ;;
+      CAPTCHA_REQUIRED|CAPTCHA_INVALID)
+        echo "❌ $ERR：後端沒有走伺服器路徑。確認後端已支援 X-Api-Key 的伺服器路徑。" ;;
       TENANT_MISMATCH|ORIGIN_NOT_ALLOWED)
-        if [[ -z "$REFERER_URL" ]]; then
-          echo "ℹ️ $ERR 在未部署時是預期結果：請求已送達 API，但無法證明會寄信。需要部署後從實際網址測試。"
+        if [[ -z "$PAGE_URL" ]]; then
+          echo "❌ $ERR：這個後端尚未支援伺服器路徑。可暫時加上第 4 個參數（已部署頁面的實際網址）再試。"
         else
-          echo "❌ $ERR：確認 referer_url 的網域與 /uploads/org_{org_id}/ 路徑是否正確。"
+          echo "❌ $ERR：確認 page_url 的網域與 /uploads/org_{org_id}/ 路徑是否正確。"
         fi ;;
-      INVALID_SITE_KEY) echo "❌ INVALID_SITE_KEY：SITE_KEY 不正確。" ;;
-      NOT_FOUND)        echo "❌ NOT_FOUND：Template 不存在或 template_id 不一致。" ;;
-      *)                echo "❌ 失敗（${ERR:-無 code}）" ;;
+      *)                  echo "❌ 失敗（${ERR:-無 code}）${MSG:+：$MSG}" ;;
     esac
     exit 1 ;;
 esac

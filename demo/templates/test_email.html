@@ -11,28 +11,15 @@
 </head>
 
 <body>
+  <!--
+    後端會對所有變數值做 HTML escape，變數裡的 HTML 會以文字顯示。
+    所以訂單明細用純文字 {items_text}（一行一個品項），
+    再用 white-space: pre-line 保留換行。
+  -->
   <h1>您好，{customer_name}</h1>
   <p>訂單編號：{order_id}</p>
   <h2>訂單明細</h2>
-  <table
-      width="100%"
-      cellpadding="8"
-      cellspacing="0"
-      style="border-collapse: collapse;"
-    >
-      <thead>
-        <tr>
-          <th>品項</th>
-          <th>數量</th>
-          <th>單價</th>
-          <th>小計</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        {items_html}
-      </tbody>
-    </table>
+  <div style="white-space: pre-line; line-height: 1.8; padding: 8px 12px; background: #f8f8f8; border-radius: 6px;">{items_text}</div>
   <p>訂單總額：{total}</p>
 </body>
 </html>
