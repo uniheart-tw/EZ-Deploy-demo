@@ -325,6 +325,8 @@ https://你的網域/uploads/org_你的組織ID/你的網頁.html
 
 ## 九、以飲料系統測試
 
+### 標準版本 (`drink_order.html`)
+
 1. 開啟部署後的 `drink_order.html`。
 2. 選一杯飲料及不同甜度、冰量、加料。
 3. 加入購物車並修改數量。
@@ -334,6 +336,16 @@ https://你的網域/uploads/org_你的組織ID/你的網頁.html
 7. 再確認送出。
 8. 確認頁面顯示訂單編號。
 9. 確認收到 Email，且品牌、商品客製、數量、金額與資料正確。
+
+### ALTCHA 版本 (`drink_order_ALTCHA.html`)
+
+此版本已整合 ALTCHA 人機驗證，提升安全性。使用步驟與標準版本相同，主要差異為：
+
+- 頁面自動在背景取得並解題人機驗證題目
+- 訂單送出時無需手動操作驗證
+- 若驗證失敗會自動重試
+- 使用 ALTCHA 需要更新 `CONFIG.SITE_KEY` 為有效的 ALTCHA 公開 key（格式 `sk_pub_...`）
+- Email Template ID 應使用 `drink_order_confirmation_altcha`
 
 飲料範例若使用動態品牌，通常共有 **9 個變數**：
 
