@@ -318,8 +318,20 @@ ALTCHA 題目過期或已用過。再按一次送出，網頁會用新的題目�
 **送出後顯示 `NOT_FOUND`。**
 Template 沒上傳成功，或 `CONFIG.TEMPLATE_ID` 與上傳的 ID 不一致。
 
-**更新 skill。**
-重新執行第 ③ 節的複製，覆蓋舊資料夾。
+**skill 更新後，已安裝的會自動同步嗎？**
+大部分不會，要依安裝方式手動更新：
+
+| 安裝方式 | 自動更新 | 手動更新 |
+| --- | --- | --- |
+| Claude Code（marketplace） | 預設關閉。可在 `/plugin` → Marketplaces → `uniheart-ez-deploy` 開啟自動更新 | `/plugin marketplace update uniheart-ez-deploy` |
+| VS Code Copilot Chat | 開啟 `extensions.autoUpdate` 時會自動更新 | Agent Customizations → Plugins 按更新，或執行 `Chat: Update Plugins` |
+| Kiro（GitHub 匯入） | 未確認，請當成不會 | 刪除後重新匯入 |
+| Codex（`$skill-installer`） | 不會 | 重新執行安裝指令 |
+| 手動複製 | 不會 | 重新執行第 ③ 節的複製，覆蓋舊資料夾 |
+
+更新後重新開始一個新的對話，新版 skill 才會載入。
+
+> 維護者注意：`.claude-plugin/plugin.json` 刻意不寫 `version`。Claude Code 只在版本號改變時才更新；不寫版本號時會改成跟著 commit 更新，每次 push 使用者都能拿到新版。如果之後要加上 `version`，每次發布都必須提高版本號，否則使用者永遠停在舊版。
 
 ## 安全提醒
 

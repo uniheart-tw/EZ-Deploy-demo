@@ -1,6 +1,5 @@
 {
   "name": "ez-deploy-email-notify",
   "description": "設計 EZ-Deploy Email 通知網頁與 Email Template，檢查並上傳 Template，測試通知 API",
-  "version": "0.1.0",
   "author": { "name": "Uniheart" }
 }
