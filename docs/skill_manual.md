@@ -331,7 +331,46 @@ Template 沒上傳成功，或 `CONFIG.TEMPLATE_ID` 與上傳的 ID 不一致。
 
 更新後重新開始一個新的對話，新版 skill 才會載入。
 
-> 維護者注意：`.claude-plugin/plugin.json` 刻意不寫 `version`。Claude Code 只在版本號改變時才更新；不寫版本號時會改成跟著 commit 更新，每次 push 使用者都能拿到新版。如果之後要加上 `version`，每次發布都必須提高版本號，否則使用者永遠停在舊版。
+**怎麼確認目前裝的是哪一版？**
+
+VS Code Copilot Chat 有兩份資料，要分開看：
+
+| 位置 | 內容 |
+| --- | --- |
+| `~/.copilot/config.json` 的 `installedPlugins` | **Chat 實際使用的版本**：`version`、`installed_at`（UTC 時間） |
+| `~/.copilot/installed-plugins/uniheart-ez-deploy/ez-deploy-email-notify/` | Chat 實際載入的 skill 檔案 |
+| `~/Library/Caches/copilot/marketplaces/url+EZ-Deploy-demo-*/` | marketplace 目錄的 git clone，只用來比對有沒有新版 |
+
+macOS 檢查指令：
+
+```bash
+# 1. 已安裝的版本與安裝時間
+sed -n '/installedPlugins/,$p' ~/.copilot/config.json | grep -E '"(name|version|installed_at)"'
+
+# 2. GitHub 上的最新版本
+curl -sS https://raw.githubusercontent.com/uniheart-tw/EZ-Deploy-demo/main/plugin.json | grep version
+
+# 3. 已安裝的 SKILL.md 修改時間
+ls -l ~/.copilot/installed-plugins/uniheart-ez-deploy/ez-deploy-email-notify/skills/ez-deploy-email-notify/SKILL.md
+```
+
+第 1 項和第 2 項的 `version` 不同，代表還沒更新，執行 `Chat: Update Plugins`。執行後版本號還是沒變，就到 Agent Customizations → Plugins 解除安裝，再從 marketplace 重新安裝。
+
+> 維護者注意：兩個工具都**只在版本號改變時**才更新已安裝的 plugin。
+>
+> - **Copilot**（根目錄 `plugin.json`）：每次發布都要改 `version`，否則已安裝的使用者會一直停在舊版，即使 marketplace 目錄已經更新。
+>
+>   版本號格式為 `年.月.日.當天第幾次釋出`（年取後兩位），例如：
+>
+>   | 釋出 | version |
+>   | --- | --- |
+>   | 2026-12-10 第 1 次 | `26.12.10.1` |
+>   | 2026-12-10 第 2 次 | `26.12.10.2` |
+>   | 2027-01-05 第 1 次 | `27.1.5.1` |
+>
+>   月、日**不要補零**（寫 `27.1.5.1`，不要寫 `27.01.05.1`），各段才能當成數字比大小，版本號也會一直遞增。
+>   版本號只要和上一版不同，使用者執行更新就會拿到新版；`installed_at` 只記錄安裝時間，所以版本號本身就能看出是哪一天、第幾次釋出。
+> - **Claude Code**（`.claude-plugin/plugin.json`）：刻意不寫 `version`，Claude Code 會改成跟著 commit 更新。如果之後加上 `version`，同樣每次發布都要提高。
 
 ## 安全提醒
 
